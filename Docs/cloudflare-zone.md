@@ -8,7 +8,7 @@ This file says what each rule is for and who depends on it. The dashboard owns t
 
 - SSL mode **Full (strict)**, **IPv6** on and **Always Use HTTPS** on: Zerops origins need the first two.
 - **Minimum TLS** for the zone is 1.2, with 1.3 on.
-- The **R2 custom domains** (`pictures.*`, `maptiles.*`, `ohm-age.*`) require **TLS 1.3**. Older clients can't connect to them. The setting is per custom domain, not the zone's.
+- The **R2 custom domains** (`pictures.*`, `maptiles.*` and AmpereArchive's host) require **TLS 1.3**. Older clients can't connect to them. The setting is per custom domain, not the zone's.
 - Cloudflare adds **HSTS** with `includeSubDomains` and preload, so every subdomain is committed to HTTPS.
 - No Configuration Rules are in use.
 
@@ -33,7 +33,7 @@ Anything else that needs a limit does it in its own code (for a Worker, the rate
 
 | Protects | What it does | If it's lost | Owner's setup and checks |
 | --- | --- | --- | --- |
-| AmpereArchive's public host (`ohm-age.*`) | Blocks every path outside `/v1/`. An R2 custom domain exposes the whole bucket | Private state and raw data become public | `Docs/deploy.md` in AmpereArchive (private repo) |
+| AmpereArchive's public host | Blocks every path outside the one public prefix. An R2 custom domain exposes the whole bucket | Private state and raw data become public | `Docs/deploy.md` in AmpereArchive (private repo) |
 | Panoramax reports (`panoramax.*`) | Blocks `POST` on the reports API unless the request carries the header the olh'o'posto Worker sends | Anyone can hide any photo with a script | [OlhaOPosto `Docs/cloudflare.md`](https://github.com/CarregaErvilhas/OlhaOPosto/blob/main/Docs/cloudflare.md), *Pedidos de remoção* |
 
 After any change to the zone, run the owner's checks.

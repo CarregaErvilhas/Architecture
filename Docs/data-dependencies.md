@@ -1,0 +1,307 @@
+# Data dependencies
+
+How data moves between the seven repositories of the O Carro Elétrico group. The nodes that matter are the **published artifacts** (files and APIs other projects read), not the repos: a change to one of them is a cross-project change.
+
+Three diagrams, one per data family, then the contract table that every diagram edge refers to. Diagrams are Mermaid flowcharts in UML component style: rounded boxes are services or jobs, cylinders are stores, parallelograms are published artifacts, dashed edges are optional or fallback reads.
+
+## 1. Network data (the spine)
+
+Everything about chargers, sockets, status and history comes from the national access point (NAP) and flows through two producers: the **AmpereArchive collector** (status history) and the **nap-dashboard pipeline** (the network model).
+
+```mermaid
+flowchart LR
+  subgraph EXT[Third-party sources]
+    NAPS[("NAP status feed<br/>~40 MB XML, minutes")]
+    NAPI[("NAP static feed<br/>~190 MB XML, ~daily")]
+    MOBID[("MOBI.Data tariffs + stations JSON")]
+    DGEG[("DGEG operator registry pages")]
+    OSM[("OSM: Overpass dump, umap layers,<br/>Geofabrik extract")]
+    CAOP[("CAOP municipality polygons")]
+    CAT[("Community charger-model catalogue")]
+    TRK[("Operator error tracker xlsx<br/>weekly, never republished")]
+  end
+
+  subgraph AA[AmpereArchive]
+    COL(["collector<br/>Zerops, single container"])
+  end
+  STATUS[/"current status file"/]
+  PARQ[/"hourly history tables + manifest"/]
+
+  subgraph ND[nap-dashboard]
+    REF(["refresh.yml<br/>4x/day + weekly report"])
+    H24(["network-24h.yml, hourly"])
+    SH(["site-history.yml, hourly"])
+    PG(["pages.yml<br/>the only publisher"])
+  end
+  MODEL[/"ohmigo/chargers.json<br/>the network model"/]
+  SDATA[/"site/data/*.json"/]
+  SHARDS[/"data/sites/xx.json.gz<br/>256 shards"/]
+  CHG[/"data/changes.json"/]
+
+  subgraph OH[ohmigo-mcp]
+    MCP(["MCP server, Zerops"])
+  end
+  subgraph OOP[OlhaOPosto]
+    IMP(["import-stations.yml, hourly"])
+    D1[("D1: stations, evses")]
+  end
+  WEB(["nap site in the browser"])
+
+  NAPS --> COL
+  NAPI --> COL
+  COL --> STATUS
+  COL --> PARQ
+
+  NAPI --> REF
+  NAPS -. default source .-> REF
+  STATUS -. NAP_STATUS_SOURCE=archive .-> REF
+  MOBID --> REF
+  DGEG --> REF
+  OSM --> REF
+  CAOP --> REF
+  CAT --> REF
+  TRK --> REF
+  PARQ --> REF
+  PARQ --> H24
+  PARQ --> SH
+
+  REF -- network artifact --> PG
+  H24 -- network-24h artifact --> PG
+  SH -- site-history artifact --> PG
+  PG --> MODEL
+  PG --> SDATA
+  PG --> SHARDS
+  PG --> CHG
+
+  MODEL --> MCP
+  SHARDS --> MCP
+  STATUS -. ARCHIVE_STATUS_URL .-> MCP
+  NAPS -. fallback / default .-> MCP
+
+  MODEL --> IMP --> D1
+
+  SDATA --> WEB
+  SHARDS --> WEB
+  CHG --> WEB
+  STATUS --> WEB
+```
+
+What to read from it:
+
+- **nap-dashboard owns the network model.** Power, fees, regime, OSM overrides and positions are decided once in `scripts/ohmigo_dataset.py`; the site, ohmigo and olh'o'posto all read the result. Nobody else recomputes it.
+- **GitHub Pages of nap-dashboard is the distribution point** for the model and the usage shards. If `pages.yml` fails, ohmigo and olh'o'posto keep their last copy and the site stays on its last deploy. That is safe, but it is one pipeline in one repo.
+- **The NAP is read three times**: by the collector (every minute and hourly), by nap-dashboard (static feed 4×/day; status unless `NAP_STATUS_SOURCE=archive`), and by ohmigo (status, unless `ARCHIVE_STATUS_URL` is set). The archive's own plan lists "one read of the NAP for all our services" as a goal; it is not true yet.
+- **The collector is a single container by design** (two would write every event twice). While it is down, status history is lost for good, and the consumers fall back to the NAP.
+
+## 2. Knowledge and pricing
+
+Text about rules and incentives comes from Voltaria. Energy prices come from CEME-v2. Direct operator offers live in ohmigo.
+
+```mermaid
+flowchart LR
+  subgraph EXT[Third-party sources]
+    LAW[("Legislation, regulator and<br/>standards sources")]
+    OMIE[("OMIE day-ahead prices")]
+    PER[("Third-party OMIE period +<br/>futures files")]
+    TAR[("Regulator access tariffs")]
+    CEMES[("CEME tariff pages")]
+    BLOG[("Community price blog")]
+  end
+
+  subgraph VO[Voltaria]
+    SK[/"skills/*/SKILL.md"/]
+    KN[/"knowledge/incentives.json"/]
+    REL(["release.yml on vX.Y.Z"])
+    VSITE(["pages.yml"])
+  end
+  PLUG[/"plugin branch + zip per skill"/]
+
+  subgraph CE[CEME-v2]
+    API(["api service, Zerops"])
+    PGC[("Postgres: tariffs, OMIE,<br/>API keys")]
+  end
+  V1[/"CEME /v1 API<br/>simulate, tariffs, promos"/]
+
+  subgraph OH[ohmigo-mcp]
+    MCP(["MCP server"])
+    OFF[/"offers/*.json"/]
+    SCR(["offers.yml, weekly scrape to PR"])
+  end
+  subgraph OC[OCarroEletrico]
+    BUILD(["pages.yml: push + every Monday"])
+  end
+
+  LAW -. authors rewrite .-> SK
+  LAW -. authors rewrite .-> KN
+  SK --> REL --> PLUG
+  SK --> VSITE
+
+  SK -- git submodule, pinned --> MCP
+  KN -- git submodule, pinned --> MCP
+  SK -- git submodule, pinned --> BUILD
+  KN -- "{{factos}} at build" --> BUILD
+
+  OMIE --> API
+  PER --> API
+  TAR -.->|"by hand, db/tar.js"| API
+  CEMES -. agent check + human approval .-> API
+  API <--> PGC
+  API --> V1
+  V1 -- API key, cache, breaker --> MCP
+
+  BLOG --> SCR --> OFF --> MCP
+```
+
+What to read from it:
+
+- **CEME-v2 owns energy-price math** (TAR, OMIE, time zones, VAT). ohmigo calls `/v1/simulate`, `/v1/tariffs` and `/v1/promos` and never recomputes.
+- **Voltaria is consumed by pinned submodules.** Each consumer moves its pointer by hand, so ohmigo and the site can serve different versions of the same skill.
+- **One implicit contract crosses repos with no check**: a CEME promotion's `network` label (CEME-v2 `PROMOS`) must exist in ohmigo's `offers/networks.json`, or it silently matches nothing.
+
+## 3. Photos
+
+Photos are the only data that flows both ways between two projects.
+
+```mermaid
+flowchart LR
+  USER(["Contributor browser"])
+  OSMLOGIN[("OSM OAuth")]
+  subgraph OOP[OlhaOPosto]
+    WK(["Worker: pages, API, MCP, cron 6h"])
+    D1[("D1")]
+    STG[("R2 pictures-staging, private")]
+    PIC[("R2 pictures")]
+    PANO(["Panoramax on Zerops"])
+    PDB[("Postgres + PostGIS")]
+    PR2[("R2 panoramax, private")]
+    IMP(["import-stations.yml"])
+  end
+  STATIC[/"pictures.*: static link per station and socket"/]
+  MAINAPI[/"API: main-photos, photos.json"/]
+
+  subgraph ND[nap-dashboard]
+    PH(["charger_photos.py in refresh"])
+  end
+  THUMB[/"nap /photos/*.jpg"/]
+  MODEL[/"chargers.json: photos, planned"/]
+  OSMTAG[("OSM panoramax= and<br/>image tags, Commons")]
+  FED[("Panoramax federation API")]
+
+  USER --> WK
+  OSMLOGIN --> WK
+  WK <--> D1
+  WK --> STG
+  WK -- service account --> PANO
+  PANO <--> PDB
+  PANO --> PR2
+  WK -- on approval --> PIC --> STATIC
+  WK --> MAINAPI
+
+  MAINAPI --> PH
+  OSMTAG --> PH
+  FED --> PH
+  PANO --> PH
+  PH --> THUMB
+  PH --> MODEL
+  MODEL --> IMP --> D1
+```
+
+What to read from it:
+
+- **There is a loop.** olh'o'posto publishes photos, nap-dashboard reads them into the model, and olh'o'posto's import reads the model back. It works today because the import only takes photos whose `origin` is external (`osm_panoramax`, `commons`) and nap-dashboard dedupes a Panoramax id that is also an olh'o'posto photo. Both rules live in different repos; neither knows about the other.
+- **A second loop runs through OpenStreetMap**: a photo sent through olh'o'posto can end up tagged on OSM by a mapper, come back in the Overpass dump, and reach the model as an OSM reference.
+- **olh'o'posto is the only writer of photo data.** nap-dashboard only reads and makes thumbnails, served from its own domain so its CSP needs no third party.
+
+## 4. Contract table
+
+Every published artifact, who writes it, who reads it, how often, and what stops a bad version from spreading. "None" in the guard column is a finding, not a typo.
+
+| Artifact | Producer | Consumers | Cadence | Guard |
+| --- | --- | --- | --- | --- |
+| NAP DATEX II feeds (external) | the NAP | collector, ohmigo, nap `refresh` | static ~daily, status ~every minute | Each parser has its own guards. The same synthetic fixture set (SHA-checked, byte-identical) runs in all three repos' tests; known differences are marked expected-fail. |
+| Archive current status | AmpereArchive collector | nap site (browser), ohmigo, nap refresh (optional) | ~every minute | Consumer side only: age limit and DATEX II status list. No format version. |
+| Archive history tables + manifest | AmpereArchive collector | nap `refresh`, `network-24h`, `site-history` (DuckDB) | hourly | nap tests on synthetic data; `anchor_mismatch` must stay 0. No format version. |
+| `/ohmigo/chargers.json` (network model) | nap `refresh.yml` → `pages.yml` | ohmigo, olh'o'posto import, nap site (via `site/data`) | 4×/day | `pipeline_guard`, `model_parity`, `validate_site`, `stage_network` (schema, minimum sites). Consumers check `SCHEMA` (ohmigo) or refuse mass removals (olh'o'posto). |
+| `site/data/*.json` | nap `pages.yml` | nap site | 4×/day | `validate_site`, `model_parity` |
+| `data/sites/<xx>.json.gz` | nap `site-history.yml` | nap site (`uso.js`), ohmigo (`usage.js`) | hourly | `validate_site` checks the shard hash in Python and `uso.js`. **ohmigo's copy of the hash: none.** |
+| `data/changes.json` | nap `network-24h.yml` | nap site | hourly | Same trust filters as the network artifact; under 2 MB |
+| `/photos/*.jpg` | nap `refresh` | nap site | 4×/day | `stage_network`: name pattern, JPEG, size, count |
+| olh'o'posto `main-photos`, `photos.json` | olh'o'posto Worker | nap `charger_photos.py` | on demand | nap keeps the last copy when the API fails. No version. |
+| `pictures.*/<id>.jpg` | olh'o'posto Worker (on approval) | anyone: OSM, apps, nap | on approval | Moderation; cache purge on change |
+| CEME `/v1` | CEME-v2 `api` | CEME web pages, ohmigo | per request | ohmigo cache, quota and breaker. **No contract test between the two repos.** |
+| CEME `PROMOS` network labels | CEME-v2 seed | ohmigo `promos.js` via `offers/networks.json` | per deploy | **None** |
+| Voltaria skills + `knowledge/` | Voltaria | ohmigo (submodule), OCarroEletrico (submodule, `sourceSha`), plugin branch | per release | Semver on Voltaria; consumers pin by hand. **No drift alert.** |
+| `offers/custofinal.json` | ohmigo `offers.yml` | ohmigo | weekly | PR reviewed by a person; required `test` check |
+| Basemap `portugal-*.pmtiles` + `current.json` | nap `basemap-tiles.yml` | nap site ("detailed map") | monthly | `current.json` pointer, range and CORS check after upload |
+| D1 `stations`, `evses` | olh'o'posto import | olh'o'posto Worker | hourly (no-op when unchanged) | `generatedAt` skip, 5 % mass-missing brake, never deletes |
+| The group page text | each site, by hand | people | by hand | **None** |
+
+## 5. Schedules: every cron and timer that moves data
+
+What runs on its own, on each platform, and what it reads and writes. All times are **UTC**, the cron's own clock. Event-driven jobs (push, tag, PR) are left out unless they move data.
+
+### GitHub Actions
+
+| Repo | Workflow | Cron | Reads | Writes / triggers |
+| --- | --- | --- | --- | --- |
+| nap-dashboard | `refresh.yml` "Network data" | `49 2,8,14,20 * * *` | NAP static (+ status unless `archive`), MOBI.Data, DGEG, Overpass dump, umap, Geofabrik (first run of the UTC day), CAOP, model catalogue, archive Parquet, olh'o'posto photos API, Panoramax | `network` artifact (14 days) → dispatches `pages.yml` |
+| nap-dashboard | `refresh.yml` "Weekly report" | `0 6 * * 1` | the same, plus the operator error tracker | commits `facts.md`, `errors.md`, `novidades.md`, `network-census.json`, `site/` → `pages.yml`; completion triggers `agents.yml` |
+| nap-dashboard | `agents.yml` | after the weekly report (`workflow_run`) | the weekly data | commits `Agents-outputs/` through the Push App |
+| nap-dashboard | `network-24h.yml` | `7 * * * *` | archive Parquet, last 24 h | `network-24h` artifact (2 days) → `pages.yml` |
+| nap-dashboard | `site-history.yml` | `17 * * * *` | archive Parquet; own state in Actions cache | `site-history` artifact (2 days) → `pages.yml` |
+| nap-dashboard | `basemap-tiles.yml` | `17 3 9 * *` (9th of each month) | the latest Protomaps planet build | new `portugal-*.pmtiles` + `current.json` in R2 `basemap` |
+| nap-dashboard | `pages.yml` | none: dispatched by the four above, or a push to `site/**` | newest trusted artifacts | the Pages site, `chargers.json`, shards, photos; IndexNow on push |
+| OlhaOPosto | `import-stations.yml` | `23 * * * *` | nap `chargers.json` | D1 (only changed rows; no-op when `generatedAt` is unchanged) |
+| ohmigo-mcp | `offers.yml` | `0 7 * * 1` | the community price blog | a PR changing `offers/custofinal.json` (a person merges) |
+| OCarroEletrico | `pages.yml` | `17 5 * * 1` (and on push) | Voltaria submodule, `incentives.json` dated by build day | ocarroeletrico.com |
+| OCarroEletrico | `links.yml` | `41 6 * * 1` | every external link in the site | a failed run when a link breaks |
+
+Voltaria has no cron: its site deploys on push, and a `vX.Y.Z` tag builds the release and the `plugin` branch.
+
+### Zerops
+
+Zerops has one real crontab entry. The rest of the scheduled work runs as timers inside long-lived processes, which restart with every deploy.
+
+| Project / service | Kind | Schedule | What it does |
+| --- | --- | --- | --- |
+| Panoramax / `pano` | `crontab` in `zerops.yml` | `17 * * * *`, one container | `panoramax_backend db refresh`: rebuilds the low-zoom map grid, so an approved photo shows on the map below zoom 15 |
+| Panoramax / `pano` | long-running process | continuous | the picture worker makes the sizes and reads metadata of each upload |
+| AmpereArchive / `collector` | in-process timer | every 60 s | status poll (conditional GET), then closes any finished UTC hour into Parquet and rewrites the manifest |
+| AmpereArchive / `collector` | in-process timer | every hour | static poll |
+| AmpereArchive / `collector` | in-process timer | every 5 min | flushes the current hour to R2 (crash recovery) |
+| AmpereArchive / `collector` | on the first read of each UTC day | daily | full snapshot row per socket |
+| ohmigo-mcp / `mcp` | in-process timer | every `DATASET_CHECK_HOURS` (1 h) | asks for `chargers.json` with its ETag; swaps it in when changed |
+| ohmigo-mcp / `mcp` | on demand, with TTL | `LIVE_TTL_SECONDS` (~5 min); usage shards 1 h | live status and per-site usage, refreshed when a request needs them |
+| ohmigo-mcp, CEME / `api` | once, 1 min after boot | each deploy | IndexNow submission of the sitemap |
+| CEME / `api` | on demand, under a DB lock | when an OMIE read finds data stale | OMIE refresh. No cron, by design |
+| CEME, Panoramax / `db` | Zerops automatic backups | set in the console, not in the repos | Postgres backup |
+
+### Cloudflare
+
+| Resource | Schedule | What it does |
+| --- | --- | --- |
+| Worker `olhaoposto` cron trigger | `0 */6 * * *` | In order, sharing one subrequest budget: retries photo hides that failed halfway and follows Panoramax auto-hide reports (`takedown.ts`); a batch of pseudonym credit rewrites (`credit.ts`); what the merges of stations under construction left (`construction.ts`); purges expired OAuth grants from KV (`oauth.ts`) |
+| Cache rules (`pictures`, `maptiles`, `panoramax`) | time-based, not cron | 30-day edge TTL on the static buckets; freshness comes from purges and from `current.json`, which is never cached |
+
+There are no R2 lifecycle rules. `pictures-staging` can't have one while the Worker reads staging copies of published photos (main-photo choice, construction merge, thumbnails).
+
+### How the clocks line up
+
+- **The day's data arrives four times.** The Overpass dump changes at 00:49 and 12:49. `refresh.yml` runs two hours after each of those, and at the two points between. `pages.yml` follows each run. The olh'o'posto import (`:23`) and ohmigo's hourly check pick up the new model within the next hour.
+- **Every hour**, in order: `:07` network-24h, `:17` site-history and Panoramax `db refresh`, `:23` olh'o'posto import. The two nap jobs each deploy Pages, so the site redeploys twice an hour.
+- **Every Monday**: `05:17` ocarroeletrico.com rebuild, `06:00` nap weekly report (then the agent), `06:41` link check, `07:00` offers scrape.
+- **Shared writers are few and known.** D1 has two scheduled writers, the hourly import and the Worker's 6-hour cron, and both run station merges through the same `src/merge.ts`. Users write it too, through the Worker. Panoramax's Postgres has two writers: the API and the picture worker. nap's Pages site has one writer, `pages.yml`, whose `pages` concurrency group queues deploys instead of cancelling them.
+- **The collector is the only clock that never stops.** A missed minute is a gap in the history, which `polls` records. Every other job catches up on its next run.
+
+## 6. Ownership rules that keep this working
+
+These are already followed in the code. Breaking one is how the projects drifted before.
+
+- Energy-price math lives only in **CEME-v2**.
+- What is true about a charger (power, fees, regime, position, OSM overrides) lives only in **nap-dashboard** (`ohmigo_dataset.py`, `osm_tags.py`, `opc_tariffs.py`, `price_kinds.py`).
+- Status history lives only in **AmpereArchive**.
+- Rule and incentive text lives only in **Voltaria**; the site and ohmigo never edit it.
+- Photo data is written only by **olh'o'posto**.
+- ohmigo is stateless: no database, no user data.
+
+A format change goes to the producer first, with a `SCHEMA` bump when it is incompatible, and the consumers follow.
