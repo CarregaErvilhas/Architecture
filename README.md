@@ -8,7 +8,7 @@ Seven projects that started separately and now depend on each other. This repo i
 | [Docs/infrastructure.md](Docs/infrastructure.md) | What runs on GitHub, Zerops and Cloudflare, how it is deployed, where secrets live, what is backed up |
 | [Docs/zerops-exposure.md](Docs/zerops-exposure.md) | How a Zerops service is put behind Cloudflare: non-root process, readiness, Access Policy |
 | [Docs/cloudflare-zone.md](Docs/cloudflare-zone.md) | The zone-wide Cloudflare rules, what each is for and who depends on it |
-| [Docs/hubs.md](Docs/hubs.md) | How charging sites are grouped into station areas and hubs (proposed) |
+| [Docs/hubs.md](Docs/hubs.md) | How charging sites are grouped into station areas and hubs |
 
 ## The seven projects in one line each
 
