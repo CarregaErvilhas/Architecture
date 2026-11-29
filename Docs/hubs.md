@@ -112,9 +112,8 @@ The list is nap-dashboard's `osm_places.py` `KINDS`, plus the two kinds marked n
 
 **Grândola, on the A2, is two station areas** of 8 EDP sites each, one per side of the motorway.
 
-- OpenStreetMap maps only the south-to-north side as `highway=services` (`way/208645443`). That side's station area takes the name "Area de Serviço de Grândola".
-- The other side's station area has no place, so it shows its NAP name.
-- Neither side is a hub, because each side holds one unit.
+- OpenStreetMap maps each side as its own `highway=services` (`way/208645443` and `way/208645434`), so both station areas take the name "Area de Serviço de Grândola" from their place.
+- Neither side is a hub, because each side holds one unit. Two places with the same name this close are a pair of carriageways, which is why nap-dashboard only warns about same-named hubs within 1 km and never merges them.
 
 ## Manual exceptions
 
