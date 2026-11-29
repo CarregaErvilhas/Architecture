@@ -2,7 +2,7 @@
 
 This is the group's one copy of how charging sites are grouped into station areas and hubs. Each repo documents only its own part and links here.
 
-**Status: proposed, not built.** Each repo's part of the work is in its plan: [nap-dashboard `docs/plan.md`](https://github.com/CarregaErvilhas/nap-dashboard/blob/main/docs/plan.md#hubs-and-station-areas) and [OlhaOPosto `Docs/plan.md`](https://github.com/CarregaErvilhas/OlhaOPosto/blob/main/Docs/plan.md). Change this file in the same change as a rule below.
+**Status: built.** Each repo documents its part: nap-dashboard the model ([`docs/network-model.md`](https://github.com/CarregaErvilhas/nap-dashboard/blob/main/docs/network-model.md#stationareas-and-hubs)) and the site ([`docs/site.md`](https://github.com/CarregaErvilhas/nap-dashboard/blob/main/docs/site.md)), OlhaOPosto the import, photos and pages ([`Docs/arquitetura.md`](https://github.com/CarregaErvilhas/OlhaOPosto/blob/main/Docs/arquitetura.md#locais)). Change this file in the same change as a rule below.
 
 ## Why
 
@@ -35,7 +35,7 @@ So station areas fix most of "one place, many results". Hubs are for several ope
 
 | Repo | Role |
 | --- | --- |
-| nap-dashboard | The only place that decides station areas and hubs. It builds them from OpenStreetMap into the network model (`stationAreas`, `hubs`, and `stationArea`/`hub` on each site) and shows them on its site. It lists the OpenStreetMap disagreements it finds. |
+| nap-dashboard | The only place that decides station areas and hubs. It builds them from OpenStreetMap into the network model (`stationAreas`, `hubs`, and `stationArea`/`hub` on each site) and shows them on its site: one card and one map marker per location, the location's detail (operators, occupancy of all its sockets, nearby) and a share page `/local-<id>.html`. It lists the OpenStreetMap disagreements it finds. |
 | OlhaOPosto | Imports both levels from the model. It holds the location photos (the "Local" category), the static links `pictures.ocarroeletrico.com/HUB-….jpg` and `EST-….jpg`, and the location page, API and MCP. It keeps a dissolved location. |
 | ohmigo-mcp | Reads both levels from the model: it finds a location by name and compares operators at one hub. |
 | AmpereArchive | Nothing. The archive stays per `SITE/POINT`; a reader adds up the sites of a location. |
