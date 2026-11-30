@@ -53,7 +53,7 @@ flowchart TB
 | --- | --- | --- | --- |
 | `ocarroeletrico.com` | The site for drivers (from Voltaria) | GitHub Pages (OCarroEletrico) | `pages.yml`: push to `main` and every Monday |
 | `voltaria.ocarroeletrico.com` | What Voltaria is, how to use it | GitHub Pages (Voltaria) | `pages.yml`: push to `main` |
-| `postos.ocarroeletrico.com` | NAP dashboard (the old `nap.` host redirects here), `/ohmigo/chargers.json`, `/data/sites/`, `/photos/` | GitHub Pages (nap-dashboard) | `pages.yml`, triggered by the data workflows and by pushes |
+| `postos.ocarroeletrico.com` | NAP dashboard (the old `nap.` host redirects here), `/ohmigo/chargers.json`, `/data/sites/`, `/photos/` (OSM and Commons photos only; olh'o'posto's are linked) | GitHub Pages (nap-dashboard) | `pages.yml`, triggered by the data workflows and by pushes |
 | `ceme.ocarroeletrico.com` | CEME simulator and `/v1` API | Zerops `CEME` → `api` | Zerops webhook on push to `main` |
 | OMIE statistics domain (separate zone) | `/omie` page, same `api` service picked by `Host` | Zerops `CEME` → `api` | same |
 | `ohmigo.ocarroeletrico.com` | MCP server at `/mcp`, landing and legal pages | Zerops `ohmigo-mcp` → `mcp` | Zerops webhook on push to `main` |

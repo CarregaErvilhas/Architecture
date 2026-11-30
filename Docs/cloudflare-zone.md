@@ -16,6 +16,11 @@ The second zone (CEME's OMIE statistics domain) has its own settings and isn't c
 
 ## Page features
 
+**Hotlink Protection is on** for the whole zone: an image request whose `Referer` is a site outside the zone gets `403`, on every proxied host (`pictures.*`, `panoramax.*`, `olhaoposto.*`). No `Referer`, or one from the zone, gets the image. `postos.*` is on GitHub Pages, not proxied, so its copies are not covered. What depends on it:
+
+- The nap site links olh'o'posto's photos instead of copying them, and works because its pages are on the zone.
+- olh'o'posto's static links are meant for any app or map. In a browser on another site (a web map, an assistant showing ohmigo's links), they get `403`. Apps and servers that send no `Referer` are not affected.
+
 *Email Address Obfuscation*, *Rocket Loader* and Bot Fight Mode are off. A feature that injects scripts into pages can be blocked by a service's Content Security Policy: check the pages of every proxied service before turning one on.
 
 ## Rate limiting: the only rule
