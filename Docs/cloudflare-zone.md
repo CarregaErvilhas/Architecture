@@ -10,16 +10,15 @@ This file says what each rule is for and who depends on it. The dashboard owns t
 - **Minimum TLS** for the zone is 1.2, with 1.3 on.
 - The **R2 custom domains** (`pictures.*`, `maptiles.*` and AmpereArchive's host) require **TLS 1.3**. Older clients can't connect to them. The setting is per custom domain, not the zone's.
 - Cloudflare adds **HSTS** with `includeSubDomains` and preload, so every subdomain is committed to HTTPS.
-- No Configuration Rules are in use.
+- One Configuration Rule: Hotlink Protection off on `pictures.*` and `panoramax.*` (below).
 
 The second zone (CEME's OMIE statistics domain) has its own settings and isn't covered here.
 
 ## Page features
 
-**Hotlink Protection is on** for the whole zone: an image request whose `Referer` is a site outside the zone gets `403`, on every proxied host (`pictures.*`, `panoramax.*`, `olhaoposto.*`). No `Referer`, or one from the zone, gets the image. `postos.*` is on GitHub Pages, not proxied, so its copies are not covered. What depends on it:
+**Hotlink Protection is on** for the zone: an image request whose `Referer` is a site outside the zone gets `403` on a proxied host (`olhaoposto.*`, for one). No `Referer`, or one from the zone, gets the image. `postos.*` is on GitHub Pages, not proxied, so it is not covered.
 
-- The nap site links olh'o'posto's photos instead of copying them, and works because its pages are on the zone.
-- olh'o'posto's static links are meant for any app or map. In a browser on another site (a web map, an assistant showing ohmigo's links), they get `403`. Apps and servers that send no `Referer` are not affected.
+**Except `pictures.*` and `panoramax.*`**, through a Configuration Rule that turns it off for those two hosts. olh'o'posto's static links and Panoramax thumbnails are meant for any app or map: the nap site, ohmigo (an assistant shows them on its own domain) and other sites' web maps load them in a browser. Without the rule they get `403` there. Check: `curl -e https://example.com/` on a static link answers `200`, on `olhaoposto.*/icon-192.png` `403`.
 
 *Email Address Obfuscation*, *Rocket Loader* and Bot Fight Mode are off. A feature that injects scripts into pages can be blocked by a service's Content Security Policy: check the pages of every proxied service before turning one on.
 
