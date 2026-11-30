@@ -176,14 +176,16 @@ flowchart LR
     PR2[("R2 panoramax, private")]
     IMP(["import-stations.yml"])
   end
-  STATIC[/"pictures.*: static link per station and socket"/]
+  STATIC[/"pictures.*: static link per station, socket and location"/]
   MAINAPI[/"API: main-photos, photos.json"/]
+  LIVEAPI[/"API: station and location JSON, 5 min memo"/]
 
   subgraph ND[nap-dashboard]
     PH(["charger_photos.py in refresh"])
   end
-  THUMB[/"nap /photos/*.jpg"/]
+  THUMB[/"nap /photos/*.jpg: OSM and Commons only"/]
   MODEL[/"chargers.json: photos, planned"/]
+  NAPSITE(["nap site, in the browser"])
   OSMTAG[("OSM panoramax= and<br/>image tags, Commons")]
   FED[("Panoramax federation API")]
 
@@ -196,6 +198,7 @@ flowchart LR
   PANO --> PR2
   WK -- on approval --> PIC --> STATIC
   WK --> MAINAPI
+  WK --> LIVEAPI
 
   MAINAPI --> PH
   OSMTAG --> PH
@@ -204,13 +207,18 @@ flowchart LR
   PH --> THUMB
   PH --> MODEL
   MODEL --> IMP --> D1
+  LIVEAPI -- on opening a site or location --> NAPSITE
+  STATIC --> NAPSITE
+  PANO -- thumbnails --> NAPSITE
+  THUMB --> NAPSITE
 ```
 
 What to read from it:
 
 - **There is a loop.** olh'o'posto publishes photos, nap-dashboard reads them into the model, and olh'o'posto's import reads the model back. It works today because the import only takes photos whose `origin` is external (`osm_panoramax`, `commons`) and nap-dashboard dedupes a Panoramax id that is also an olh'o'posto photo. Both rules live in different repos; neither knows about the other.
 - **A second loop runs through OpenStreetMap**: a photo sent through olh'o'posto can end up tagged on OSM by a mapper, come back in the Overpass dump, and reach the model as an OSM reference.
-- **olh'o'posto is the only writer of photo data.** nap-dashboard only reads and makes thumbnails, served from its own domain so its CSP needs no third party.
+- **olh'o'posto is the only writer of photo data.** nap-dashboard only reads. olh'o'posto's photos are never copied: the model carries their links (the static link on `pictures.*` with `?v=<photo id>` for a main photo, the Panoramax thumbnail for the others), and the nap site also asks olh'o'posto's station and location JSON live when someone opens one, so a new photo shows in minutes. Only third-party photos (OSM's Panoramax, Commons) are copied to the nap site's `/photos/`, so the browser asks nothing of a third party.
+- **The zone's Hotlink Protection** answers `403` to an image request whose `Referer` is another site, except on `pictures.*` and `panoramax.*`, which a Configuration Rule leaves open so ohmigo's readers and other sites' maps can show them ([cloudflare-zone.md](cloudflare-zone.md)).
 
 ## 4. Contract table
 
@@ -225,9 +233,10 @@ Every published artifact, who writes it, who reads it, how often, and what stops
 | `site/data/*.json` | nap `pages.yml` | nap site | 4×/day | `validate_site`, `model_parity` |
 | `data/sites/<xx>.json.gz` | nap `site-history.yml` | nap site (`uso.js`), ohmigo (`usage.js`) | hourly | `validate_site` checks the shard hash in Python and `uso.js`. **ohmigo's copy of the hash: none.** |
 | `data/changes.json` | nap `network-24h.yml` | nap site | hourly | Same trust filters as the network artifact; under 2 MB |
-| `/photos/*.jpg` | nap `refresh` | nap site | 4×/day | `stage_network`: name pattern, JPEG, size, count |
-| olh'o'posto `main-photos`, `photos.json` | olh'o'posto Worker | nap `charger_photos.py` | on demand | nap keeps the last copy when the API fails. No version. |
-| `pictures.*/<id>.jpg` | olh'o'posto Worker (on approval) | anyone: OSM, apps, nap | on approval | Moderation; cache purge on change |
+| `/photos/*.jpg` (OSM and Commons photos) | nap `refresh` | nap site | 4×/day | `stage_network`: name pattern, JPEG, size, count |
+| olh'o'posto `main-photos`, `photos.json` | olh'o'posto Worker | nap `charger_photos.py` | on demand | nap keeps the last copy when the API fails. No version. `photos.json` is purged when a photo changes |
+| olh'o'posto `stations/{id}`, `locations/{id}` | olh'o'posto Worker | nap site (browser), ohmigo, MCP clients | per request, 5 min memo purged on photo changes | The nap site keeps `sites.json`'s photos on any error and takes only images from `pictures.*` and `panoramax.*`. ohmigo accepts only those two hosts in the model. No version. |
+| `pictures.*/<id>.jpg` | olh'o'posto Worker (on approval) | anyone: OSM, apps, nap (linked, not copied), ohmigo | on approval | Moderation; cache purge on change. Out of the zone's Hotlink Protection |
 | CEME `/v1` | CEME-v2 `api` | CEME web pages, ohmigo | per request | ohmigo cache, quota and breaker. **No contract test between the two repos.** |
 | CEME `PROMOS` network labels | CEME-v2 seed | ohmigo `promos.js` via `offers/networks.json` | per deploy | **None** |
 | Voltaria skills + `knowledge/` | Voltaria | ohmigo (submodule), OCarroEletrico (submodule, `sourceSha`), plugin branch | per release | Semver on Voltaria; consumers pin by hand. **No drift alert.** |
