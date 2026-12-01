@@ -79,14 +79,14 @@ The outline test is a point-in-polygon in the standard library, as `osm_places.p
 | 3 | `amenity=university` | university |
 | 4 | `aeroway=aerodrome` | airport |
 | 5 | `leisure=stadium` | stadium |
-| 6 | `highway=services` | motorway services (new) |
+| 6 | `highway=services` | motorway services |
 | 7 | `landuse=retail` | retail area |
 | 8 | `shop=supermarket` | supermarket |
-| 9 | `amenity=fuel`, as an area | fuel station (new) |
+| 9 | `amenity=fuel`, as an area | fuel station |
 | 10 | `amenity=parking` | car park |
 | 11 | `tourism=hotel` | hotel |
 
-The list is nap-dashboard's `osm_places.py` `KINDS`, plus the two kinds marked new.
+The list matches nap-dashboard's `osm_places.py` `KINDS`.
 
 **Rules:**
 
