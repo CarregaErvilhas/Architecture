@@ -227,11 +227,11 @@ Every published artifact, who writes it, who reads it, how often, and what stops
 | Artifact | Producer | Consumers | Cadence | Guard |
 | --- | --- | --- | --- | --- |
 | NAP DATEX II feeds (external) | the NAP | collector, ohmigo, nap `refresh` | static ~daily, status ~every minute | Each parser has its own guards. The same synthetic fixture set (SHA-checked, byte-identical) runs in all three repos' tests; known differences are marked expected-fail. |
-| Archive current status | AmpereArchive collector | nap site (browser), ohmigo, nap refresh (optional) | ~every minute | Consumer side only: age limit and DATEX II status list. No format version. |
-| Archive history tables + manifest | AmpereArchive collector | nap `refresh`, `network-24h`, `site-history` (DuckDB) | hourly | nap tests on synthetic data; `anchor_mismatch` must stay 0. No format version. |
+| Archive current status | AmpereArchive collector | nap site (browser), ohmigo, nap refresh (optional) | ~every minute | Versioned by path: `v1/` changes only with an incompatible format, so a breaking change goes to `v2/` while readers stay on `v1/`. Consumers check age and the DATEX II status list. |
+| Archive history tables + manifest | AmpereArchive collector | nap `refresh`, `network-24h`, `site-history` (DuckDB) | hourly | Versioned by path (`v1/`, as above). nap tests on synthetic data; `anchor_mismatch` must stay 0. |
 | `/ohmigo/chargers.json` (network model) | nap `refresh.yml` → `pages.yml` | ohmigo, olh'o'posto import, nap site (via `site/data`) | 4×/day | `pipeline_guard`, `model_parity`, `validate_site`, `stage_network` (schema, minimum sites). Consumers check `SCHEMA` (ohmigo) or refuse mass removals (olh'o'posto). |
 | `site/data/*.json` | nap `pages.yml` | nap site | 4×/day | `validate_site`, `model_parity` |
-| `data/sites/<xx>.json.gz` | nap `site-history.yml` | nap site (`uso.js`), ohmigo (`usage.js`) | hourly | `validate_site` checks the shard hash in Python and `uso.js`. **ohmigo's copy of the hash: none.** |
+| `data/sites/<xx>.json.gz` | nap `site-history.yml` | nap site (`uso.js`), ohmigo (`usage.js`) | hourly | `validate_site` checks the shard hash in Python and `uso.js`. nap's `test_site_history.py` and ohmigo's `test/usage.test.js` assert the same `(id, shard)` vectors. |
 | `data/changes.json` | nap `network-24h.yml` | nap site | hourly | Same trust filters as the network artifact; under 2 MB |
 | `/photos/*.jpg` (OSM and Commons photos) | nap `refresh` | nap site | 4×/day | `stage_network`: name pattern, JPEG, size, count |
 | olh'o'posto `main-photos`, `photos.json` | olh'o'posto Worker | nap `charger_photos.py` | on demand | nap keeps the last copy when the API fails. No version. `photos.json` is purged when a photo changes |
@@ -239,11 +239,11 @@ Every published artifact, who writes it, who reads it, how often, and what stops
 | `pictures.*/<id>.jpg` | olh'o'posto Worker (on approval) | anyone: OSM, apps, nap (linked, not copied), ohmigo | on approval | Moderation; cache purge on change. Out of the zone's Hotlink Protection |
 | CEME `/v1` | CEME-v2 `api` | CEME web pages, ohmigo | per request | ohmigo cache, quota and breaker. **No contract test between the two repos.** |
 | CEME `PROMOS` network labels | CEME-v2 seed | ohmigo `promos.js` via `offers/networks.json` | per deploy | **None** |
-| Voltaria skills + `knowledge/` | Voltaria | ohmigo (submodule), OCarroEletrico (submodule, `sourceSha`), plugin branch | per release | Semver on Voltaria; consumers pin by hand. **No drift alert.** |
+| Voltaria skills + `knowledge/` | Voltaria | ohmigo (submodule), OCarroEletrico (submodule, `sourceSha`), plugin branch | per release | Semver on Voltaria. Dependabot bumps each consumer's submodule weekly to the newest `vX.Y.Z` tag; untagged commits never reach them. |
 | `offers/custofinal.json` | ohmigo `offers.yml` | ohmigo | weekly | PR reviewed by a person; required `test` check |
 | Basemap `portugal-*.pmtiles` + `current.json` | nap `basemap-tiles.yml` | nap site ("detailed map") | monthly | `current.json` pointer, range and CORS check after upload |
 | D1 `stations`, `evses` | olh'o'posto import | olh'o'posto Worker | hourly (no-op when unchanged) | `generatedAt` skip, 5 % mass-missing brake, never deletes |
-| The group page text | each site, by hand | people | by hand | **None** |
+| Group page text and order, mascots, `install.js`, font | `Brand` (`group.json` and files), tagged `vX.Y.Z` | the six sites, as a pinned `brand/` submodule | per Brand release, bumped weekly by Dependabot | Each site's CI runs `brand/check.py --against` on the files it serves. CEME's `install.js` is outside the check (Portuguese comments). |
 
 ## 5. Schedules: every cron and timer that moves data
 
