@@ -8,43 +8,52 @@ No IDs, IPs or account names live here on purpose. Look them up in the Zerops an
 
 ```mermaid
 flowchart TB
-  subgraph GH[GitHub]
+  subgraph GH["GitHub"]
     direction TB
-    REPOS[("7 repos<br/>6 public, AmpereArchive private")]
-    GHA(["Actions<br/>CI, data pipelines, scrapes, imports"])
+    REPOS[("10 repos: _OCE + 9 submodules<br/>8 public, AmpereArchive private")]
+    GHA(["Actions<br/>CI, shared workflows, pipelines,<br/>scrapes, imports, submodule sync"])
     PAGES(["Pages<br/>ocarroeletrico.com, voltaria.*, postos.*"])
   end
 
-  subgraph ZE[Zerops, 4 projects, one region]
+  subgraph ZE["Zerops (4 projects, Lightweight, 1 region)"]
     direction TB
-    ZAA(["AmpereArchive: collector"])
-    ZCE(["CEME: api + Postgres"])
-    ZOH(["ohmigo-mcp: mcp"])
-    ZPA(["Panoramax: pano + Postgres/PostGIS"])
+    ZAA(["AmpereArchive: collector (1 container)"])
+    ZCE(["CEME: api (1-2) + Postgres 18"])
+    ZOH(["ohmigo-mcp: mcp (1-2)"])
+    ZPA(["Panoramax: pano (1-2) + Postgres 18/PostGIS"])
   end
 
-  subgraph CF[Cloudflare, one zone]
+  subgraph CF["Cloudflare (main zone Free + OMIE zone)"]
     direction TB
-    DNS(["DNS + proxy + TLS"])
-    WAF(["WAF custom rules, cache rules,<br/>one rate-limiting rule, Access"])
-    WK(["Worker olhaoposto<br/>+ D1 + KV + rate-limit bindings"])
-    R2[("R2: archive, pictures,<br/>pictures-staging, panoramax, basemap")]
+    DNS(["DNS + Proxy + Full Strict TLS"])
+    WAF(["WAF custom rules, 5 cache rules,<br/>1 rate-limit rule (/mcp), Access, Turnstile"])
+    WK(["Worker olhaoposto<br/>5 rate-limit bindings + 6h cron"])
+    D1KV[("D1 pictures (EU) + KV olhaoposto-oauth")]
+    R2[("R2: ampere-archive, pictures,<br/>pictures-staging, panoramax, basemap")]
   end
 
   REPOS -- push to main: Zerops webhook --> ZE
   REPOS -- push to main: Workers Builds --> WK
   REPOS --> GHA
-  GHA -- deploy-pages --> PAGES
-  GHA -- D1 import token --> WK
-  GHA -- R2 S3 token, monthly --> R2
+  GHA -- deploy-pages (OIDC) --> PAGES
+  GHA -- Wrangler D1 API token (hourly) --> D1KV
+  GHA -- R2 S3 token (monthly) --> R2
 
   DNS --> PAGES
-  DNS -- AAAA only, proxied --> ZE
-  DNS --> WK
-  DNS -- custom domains --> R2
+  DNS -- AAAA only, proxied + Access Policy --> ZE
+  DNS --> WAF --> WK
+  DNS -- custom domains (TLS 1.3) --> R2
+
+  WK <--> D1KV
+  WK --> R2
+  WK -- HTTPS via Cloudflare --> ZPA
   ZAA -- R2 S3 token --> R2
   ZPA -- R2 S3 token --> R2
-  WK --> R2
+  ZOH -- CEME /v1 API key --> ZCE
+  ZOH -- HTTP: chargers.json & shards --> PAGES
+  ZOH -. HTTP: status.json.gz .-> R2
+  GHA -- HTTP: chargers.json --> PAGES
+  GHA -- HTTP: Parquet & status --> R2
 ```
 
 ## 2. Public endpoints
@@ -96,7 +105,7 @@ One account, one main zone on the **Free plan**, plus a second zone for the OMIE
 
 | Resource | Kind | Public? | Used by | Notes |
 | --- | --- | --- | --- | --- |
-| archive bucket | R2 | public read under one prefix only, via custom domain and a WAF rule; the rest is private | collector (write), nap, ohmigo, browsers (read) | No second copy (see §7) |
+| archive bucket | R2 | public read under one prefix only, via custom domain and a WAF rule; the rest is private | collector (write), nap, ohmigo, browsers (read) | Lifecycle expires `raw/` after 7 days; Bucket Lock on `v1/country=`. No second copy (see §7) |
 | `pictures` | R2 | yes, custom domain, TLS 1.3 minimum | olh'o'posto Worker (write) | Cache rule: 30 days at the edge, 4xx never cached; Worker purges on change |
 | `pictures-staging` | R2 | no | Worker | Must be a separate bucket: everything in `pictures` is public. No lifecycle rule: the Worker still reads the staging copies of published photos |
 | `panoramax` | R2 | no | Panoramax `pano` | **No backup** of the original photos today |
@@ -104,7 +113,7 @@ One account, one main zone on the **Free plan**, plus a second zone for the OMIE
 | `olhaoposto` | Worker | yes | everyone | Cron every 6 h; Workers Logs on; Free-plan 10 ms CPU per request |
 | D1 `pictures` | D1, EU jurisdiction | via Worker | Worker, GHA import | Free-plan daily write budget shapes the import (writes only what changed) |
 | `olhaoposto-oauth` | KV | via Worker | MCP OAuth grants | ID looked up by title at deploy, not committed |
-| Rate-limit bindings | Workers | — | upload, login, search, takedown | In the Worker because the zone's single Free rate-limiting rule is taken |
+| Rate-limit bindings | Workers | — | upload, login, search, takedown, flag (`FLAG_LIMIT`) | In the Worker because the zone's single Free rate-limiting rule is taken |
 | Rate-limiting rule | WAF | — | ohmigo `/mcp`, any method, every host in the zone, per IP | The only one the Free plan allows. Live and enabled |
 | WAF custom rules | WAF | — | the archive's public host, Panoramax reports (only from the Worker) | |
 | Cache rules | Cache | — | `pictures`, `maptiles`, two for `panoramax` | Panoramax sends `public` on everything; the rules stop the API and tiles being cached |
@@ -120,23 +129,80 @@ Public repos run Actions minutes for free; AmpereArchive is private and only run
 | nap-dashboard | `refresh.yml` | 4×/day + weekly report on Monday | Whole pipeline, guards, uploads the `network` artifact; weekly run commits the reports | Push App (weekly publish), tracker URL secret |
 | nap-dashboard | `network-24h.yml` | hourly | Last 24 h from the archive → artifact | none |
 | nap-dashboard | `site-history.yml` | hourly | Per-socket usage shards → artifact | none |
-| nap-dashboard | `pages.yml` | after each of the above, and on push | Picks the newest trusted artifact, validates, deploys Pages, IndexNow | Pages token |
+| nap-dashboard | `pages.yml` | after each of the above, and on push | Picks the newest trusted artifact, validates, deploys Pages, IndexNow | GitHub OIDC (`id-token: write`, `pages: write`) |
 | nap-dashboard | `basemap-tiles.yml` | monthly | Cuts Portugal from the Protomaps build, uploads over R2's S3 API | R2 token scoped to `basemap` |
-| nap-dashboard | `agents.yml` | after the weekly report | Anomaly agent (a model with a shell) on its own runner; output reviewed before it lands | model API key, Push App |
-| nap-dashboard | `pr-checks.yml` | PRs | Path rules, syntax, `validate_site`, unit tests | none |
-| ohmigo-mcp | `ci.yml`, `cla.yml` | push, PRs | `npm test` (the Evals job is off until an API key exists); CLA via the shared workflow | none |
+| nap-dashboard | `agents.yml` | after the weekly report | Anomaly agent (a model with a shell) on its own runner; auto-commits `Agents-outputs/*` (only `scripts/anomalias_check.py` stays in the artifact for review) | `OPENCODE_API_KEY`, Push App |
+| nap-dashboard | `pr-checks.yml`, `dco.yml` | PRs | Path rules, syntax, `validate_site`, unit tests; DCO via the shared workflow | none |
+| ohmigo-mcp | `ci.yml`, `cla.yml`, `evals.yml` | push, PRs | `npm test`; CLA via the shared workflow (`evals.yml` is paused via `if: false` until an API key is provisioned) | none |
 | ohmigo-mcp | `offers.yml` | weekly | Scrape the price blog → PR | Offers App |
 | CEME-v2 | `ci.yml`, `cla.yml` | push, PRs | `npm test`; CLA via the shared workflow | none |
 | OlhaOPosto | `checks.yml`, `dco.yml` | PRs | Worker tests, Panoramax drift tests; DCO via the shared workflow | none |
 | OlhaOPosto | `import-stations.yml` | hourly | `chargers.json` → D1 | Cloudflare token with D1 edit only |
 | Voltaria | `checks.yml`, `dco.yml` | PRs | Skill, knowledge and source checks; DCO via the shared workflow (required check `dco / dco`) | none |
-| Voltaria | `pages.yml`, `release.yml` | push; `vX.Y.Z` tag | Site + IndexNow; skill zips + `plugin` branch | Pages token |
+| Voltaria | `pages.yml`, `release.yml` | push; `vX.Y.Z` tag | Site + IndexNow; skill zips + `plugin` branch | GitHub OIDC (`pages: write`) |
 | OCarroEletrico | `checks.yml`, `dco.yml`, `links.yml` | PRs; weekly | Page checks against the skills; DCO; link check | none |
 | OCarroEletrico | `indexnow.yml`, `dco-check.yml`, `cla.yml` | `workflow_call` only | The shared copies the other repos call by SHA. The DCO script always comes from this repo, never from the caller's PR | none of their own; CLA callers pass theirs |
-| OCarroEletrico | `pages.yml` | push + Monday | Build the site (dated facts follow the calendar) + IndexNow | Pages token |
+| OCarroEletrico | `pages.yml` | push + Monday | Build the site (dated facts follow the calendar) + IndexNow | GitHub OIDC (`pages: write`) |
+| Brand | `checks.yml`, `dco.yml` | push, PRs | `check.py` + `SHA256SUMS`; DCO via the shared workflow | none |
+| Architecture | `dco.yml` | PRs | DCO via the shared workflow | none |
+| `_OCE` | `update-submodules.yml` | daily (`17 4 * * *`) | Bumps all 9 submodule pointers to `main` HEAD | `OCE_APP` |
 | AmpereArchive | `ci.yml` | push, PRs | `npm test` | none |
 
-Two GitHub Apps exist only to push or open PRs in a way that triggers workflows (a `GITHUB_TOKEN` push does not). Their tokens are minted per job and live one hour.
+Three GitHub Apps exist only to push or open PRs in a way that triggers workflows (`PUSH_APP` in nap-dashboard, `OFFERS_APP` in ohmigo-mcp, `OCE_APP` in `_OCE`; a `GITHUB_TOKEN` push does not trigger downstream workflows). Their tokens are minted per job and live one hour.
+
+### Shared CI, submodules and trust boundaries
+
+```mermaid
+flowchart LR
+  subgraph META["Umbrella & Shared Supply Chain"]
+    OCE["_OCE<br/>update-submodules.yml (daily 04:17)<br/>OCE_APP"]
+    SHCI["OCarroEletrico Shared CI<br/>dco-check.yml, cla.yml, indexnow.yml<br/>(pinned by SHA)"]
+    BR["Brand (vX.Y.Z tags)<br/>SHA256SUMS + check.py"]
+    VO["Voltaria (vX.Y.Z tags)<br/>skills/ + knowledge/"]
+    ARCH["Architecture<br/>shared runbooks + diagrams"]
+  end
+
+  subgraph APPS["GitHub App Write Boundaries"]
+    PAPP["PUSH_APP<br/>nap-dashboard: refresh + agents publish"]
+    OAPP["OFFERS_APP<br/>ohmigo-mcp: weekly offers PR"]
+  end
+
+  subgraph REPOS["Service & Site Repos"]
+    ND["nap-dashboard<br/>DCO + IndexNow + brand/"]
+    OH["ohmigo-mcp<br/>CLA + brand/ + voltaria/"]
+    CE["CEME<br/>CLA + brand/"]
+    OOP["OlhaOPosto<br/>DCO + brand/"]
+    OC["OCarroEletrico<br/>DCO + IndexNow + brand/ + voltaria/"]
+    AA["AmpereArchive (private)<br/>DCO (manual) + ci.yml"]
+  end
+
+  SHCI -- dco-check.yml@SHA --> ND
+  SHCI -- dco-check.yml@SHA --> OOP
+  SHCI -- dco-check.yml@SHA --> VO
+  SHCI -- dco-check.yml@SHA --> BR
+  SHCI -- dco-check.yml@SHA --> ARCH
+  SHCI -- cla.yml@SHA --> OH
+  SHCI -- cla.yml@SHA --> CE
+  SHCI -- indexnow.yml@SHA --> ND
+  SHCI -- indexnow.yml@SHA --> VO
+
+  BR -- Dependabot weekly --> ND
+  BR -- Dependabot weekly --> OH
+  BR -- Dependabot weekly --> CE
+  BR -- Dependabot weekly --> OOP
+  BR -- Dependabot weekly --> OC
+  BR -- Dependabot weekly --> VO
+
+  VO -- Dependabot weekly --> OH
+  VO -- Dependabot weekly --> OC
+
+  PAPP -- isolated publish job --> ND
+  OAPP -- PR only (human merge) --> OH
+  OCE -. tracks all 9 main branches .-> REPOS
+  OCE -. tracks .-> BR
+  OCE -. tracks .-> VO
+  OCE -. tracks .-> ARCH
+```
 
 Every cron on every platform (Actions, the Zerops crontab and in-process timers, the Worker's cron trigger), with what it reads and writes, is in `data-dependencies.md` §5.
 
@@ -146,14 +212,15 @@ Names only. Values are in the platform's secret store, never in a repo.
 
 | Where | Names |
 | --- | --- |
-| Zerops `collector` | R2 credentials for its bucket, an optional contact for the User-Agent |
-| Zerops CEME `api` | `JWT_SECRET`, `DATABASE_APP_URL`, `CEME_API_KEY` (+ `CEME_API_KEY_RATE_LIMIT`) |
-| Zerops `mcp` | `CEME_API_KEY`, `DATASET_URL`, `HEALTHZ_TOKEN`, optional `ARCHIVE_STATUS_URL` |
+| Zerops `collector` | `R2_ACCOUNT_ID`, `R2_BUCKET`, `R2_ACCESS_KEY_ID`, `R2_SECRET_ACCESS_KEY`, optional `NAP_CONTACT` |
+| Zerops CEME `api` | `JWT_SECRET`, `DATABASE_APP_URL`, `CEME_API_KEY` (+ `CEME_API_KEY_RATE_LIMIT`); `DATABASE_MIGRATE_URL` used only in `initCommands` and stripped via `env -u` |
+| Zerops `mcp` | `CEME_API_KEY`, `DATASET_URL`, `HEALTHZ_TOKEN`, optional `ARCHIVE_STATUS_URL`, `OPENAI_APPS_CHALLENGE`, `SITE_USAGE_URL`, `CEME_API_URL` |
 | Zerops `pano` | `FS_URL` (R2 keys inside), `FLASK_SECRET_KEY` |
-| Worker | `PANORAMAX_TOKEN`, `PANORAMAX_REPORT_KEY`, `OSM_CLIENT_ID`, `OSM_CLIENT_SECRET`, `TURNSTILE_SECRET`, `CF_CACHE_PURGE_TOKEN`, `CF_ZONE_ID` |
-| nap-dashboard Actions | `PUSH_APP_PRIVATE_KEY`, `TRACKER_URL`, model API key, `R2_ACCESS_KEY_ID`, `R2_SECRET_ACCESS_KEY` (variables: `PUSH_APP_CLIENT_ID`, `AMPERE_ARCHIVE_URL`, `NAP_STATUS_SOURCE`, `R2_ACCOUNT_ID`, model name) |
-| ohmigo-mcp Actions | `OFFERS_APP_PRIVATE_KEY` (variable `OFFERS_APP_CLIENT_ID`) |
+| Worker | `PANORAMAX_TOKEN`, `PANORAMAX_REPORT_KEY`, `OSM_CLIENT_ID`, `OSM_CLIENT_SECRET`, `TURNSTILE_SECRET`, `TURNSTILE_SITEKEY`, `CF_CACHE_PURGE_TOKEN`, `CF_ZONE_ID` |
+| nap-dashboard Actions | `PUSH_APP_PRIVATE_KEY`, `TRACKER_URL`, `OPENCODE_API_KEY`, `R2_ACCESS_KEY_ID`, `R2_SECRET_ACCESS_KEY` (variables: `PUSH_APP_CLIENT_ID`, `AMPERE_ARCHIVE_URL`, `NAP_STATUS_SOURCE`, `R2_ACCOUNT_ID`, `OPENCODE_MODEL`) |
+| ohmigo-mcp Actions | `OFFERS_APP_PRIVATE_KEY` (variable `OFFERS_APP_CLIENT_ID`); optional `ANTHROPIC_API_KEY` for `evals.yml` |
 | OlhaOPosto Actions | `CLOUDFLARE_API_TOKEN`, `CLOUDFLARE_ACCOUNT_ID` |
+| `_OCE` Actions | `OCE_APP_PRIVATE_KEY` (variable `OCE_APP_CLIENT_ID`) |
 
 The same `CEME_API_KEY` value sits in two Zerops projects (CEME issues it, ohmigo spends it).
 

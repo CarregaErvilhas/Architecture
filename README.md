@@ -1,30 +1,35 @@
 # Architecture of the O Carro Elétrico group
 
-Seven projects that started separately and now depend on each other. This repo is the one place that describes how they fit together. Each project documents only its own part and links here.
+Nine repositories — seven product and service repositories plus two shared repositories (**Brand** and **Architecture**), grouped by `_OCE` as git submodules. This repo is the one place that describes how they fit together. Each project documents only its own part and links here.
 
 | File | What it answers |
 | --- | --- |
 | [Docs/data-dependencies.md](Docs/data-dependencies.md) | Which project reads which data from which, how often, what guards each hand-off, and every cron and timer on Actions, Zerops and Cloudflare |
-| [Docs/infrastructure.md](Docs/infrastructure.md) | What runs on GitHub, Zerops and Cloudflare, how it is deployed, where secrets live, what is backed up |
+| [Docs/infrastructure.md](Docs/infrastructure.md) | What runs on GitHub, Zerops and Cloudflare, how it is deployed, where secrets live, what is backed up, and shared CI / supply-chain trust boundaries |
 | [Docs/zerops-exposure.md](Docs/zerops-exposure.md) | How a Zerops service is put behind Cloudflare: non-root process, readiness, Access Policy |
 | [Docs/cloudflare-zone.md](Docs/cloudflare-zone.md) | The zone-wide Cloudflare rules, what each is for and who depends on it |
 | [Docs/hubs.md](Docs/hubs.md) | How charging sites are grouped into station areas and hubs |
 
-## The seven projects in one line each
+## The nine repositories in one line each
 
-| Project | What it is | Runs on |
+| Repository | What it is | Runs on |
 | --- | --- | --- |
 | **AmpereArchive** (private) | Collector that archives every change in the NAP feeds; also publishes the current status | Zerops + R2 |
-| **nap-dashboard** | Pipeline that builds the **network model** (`chargers.json`) and the public NAP dashboard | GitHub Actions + Pages |
-| **CEME-v2** | Energy-price simulator and API (CEME tariff, TAR, OMIE, taxes) | Zerops (Node + Postgres) |
+| **nap-dashboard** | Pipeline that builds the **network model** (`chargers.json`) and the public Postos PT dashboard (`postos.*`) | GitHub Actions + Pages |
+| **CEME** (`CEME-v2`) | Energy-price simulator and API (CEME tariff, TAR, OMIE, taxes) | Zerops (Node + Postgres) |
 | **ohmigo-mcp** | MCP server that prices a charging session at any public charger, for AI assistants | Zerops |
-| **OlhaOPosto** (olh'o'posto) | Community photos of chargers, with static links by official id; own Panoramax instance | Cloudflare Worker + D1 + R2, Zerops (Panoramax) |
-| **Voltaria** | Agent Skills about EV rules in Portugal, the single source of that text | GitHub (submodule + releases), Pages |
-| **OCarroEletrico** | ocarroeletrico.com: Voltaria rewritten for drivers | GitHub Pages |
+| **OlhaOPosto** (olh'o'posto) | Community photos of chargers, with static links by official id; own Panoramax instance | Cloudflare Worker + D1 + KV + R2, Zerops (Panoramax) |
+| **voltaria** (`Voltaria`) | Agent Skills about EV rules in Portugal, the single source of that text | GitHub (submodule + releases), Pages |
+| **OCarroEletrico** | `ocarroeletrico.com`: Voltaria rewritten for drivers; also hosts the shared CI workflows | GitHub Pages + Actions |
+| **Brand** (shared) | Brand guides (`VOZ`, `MASCOTES`, `NOMES`, `DESIGN`) and shared kit (`group.json`, mascots, `install.js`, Nunito) consumed as a pinned `brand/` submodule | GitHub (`vX.Y.Z` tags + Dependabot) |
+| **Architecture** (shared) | Cross-project data dependencies, infrastructure overview, Zerops/Cloudflare runbooks and hubs spec (this repo) | GitHub |
+
+`_OCE` is the umbrella repository that tracks all nine repositories' `main` branches as git submodules.
 
 ## How to keep this repo true
 
+- Read [AGENTS.md](AGENTS.md) before editing.
 - Diagrams are Mermaid in Markdown, so they render on GitHub and diff as text.
-- No IDs, IPs, account names or people's names. Placeholders and "where to look it up" instead.
+- No IDs, IPs, cloud account/org names, personal emails, people's names or change dates. Placeholders and "where to look it up" instead.
 - No numbers copied from code (limits, counts, prices). Name the file that owns them.
 - When a change adds, removes or re-routes a published artifact, a host, a Zerops service, a Cloudflare resource or a workflow schedule, update the matching file here in the same change.
