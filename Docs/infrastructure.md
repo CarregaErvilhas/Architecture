@@ -68,7 +68,7 @@ flowchart TB
 | `ohmigo.ocarroeletrico.com` | MCP server at `/mcp`, landing and legal pages | Zerops `ohmigo-mcp` → `mcp` | Zerops webhook on push to `main` |
 | `olhaoposto.ocarroeletrico.com` | olh'o'posto pages, API, MCP | Cloudflare Worker + D1 + KV | Workers Builds on push to `main` touching `worker/` |
 | `pictures.ocarroeletrico.com` | Static photo links | R2 `pictures` custom domain, no Worker | written by the Worker on approval |
-| `panoramax.ocarroeletrico.com` | Panoramax instance (outside the federation) | Zerops `Panoramax` → `pano` | Zerops webhook on push to `main` |
+| `panoramax.ocarroeletrico.com` | Panoramax instance (federated in `api.panoramax.xyz` as `olhoposto`) | Zerops `Panoramax` → `pano` | Zerops webhook on push to `main` |
 | AmpereArchive public host | Current status and history, read-only, one path prefix only | R2 custom domain on the archive bucket | written by the collector |
 | `maptiles.ocarroeletrico.com` | Basemap pmtiles, glyphs, sprites | R2 `basemap` custom domain | `basemap-tiles.yml`, monthly |
 

@@ -227,8 +227,9 @@ flowchart LR
 
   MAINAPI --> PH
   OSMTAG --> PH
+  PANO -- harvested (metadata) --> FED
   FED --> PH
-  PANO --> PH
+  PANO -. fallback .-> PH
   MPHOT --> PH
   PH --> THUMB
   PH --> MODEL
@@ -246,9 +247,9 @@ flowchart LR
 What to read from it:
 
 - **There is a loop.** olh'o'posto publishes photos, nap-dashboard reads them into the model, and olh'o'posto's import reads the model back. It works today because the import only takes photos whose `origin` is external (`osm_panoramax`, `commons`) and nap-dashboard dedupes a Panoramax id that is also an olh'o'posto photo. Both rules live in different repos; neither knows about the other.
-- **A second loop runs through OpenStreetMap**: a photo sent through olh'o'posto can end up tagged on OSM by a mapper, come back in the Overpass dump, and reach the model as an OSM reference.
-- **olh'o'posto is the only writer of photo data.** nap-dashboard only reads. olh'o'posto's photos are never copied: the model carries their links (the static link on `pictures.*` with `?v=<photo id>` for a main photo, the Panoramax thumbnail for the others), and the nap site also asks olh'o'posto's station and location JSON live when someone opens one, so a new photo shows in minutes. Only third-party photos (OSM's Panoramax, Commons) are copied to the nap site's `/photos/`, so the browser asks nothing of a third party.
-- **The zone's Hotlink Protection** answers `403` to an image request whose `Referer` is another site, except on `pictures.*` and `panoramax.*`, which a Configuration Rule leaves open so ohmigo's readers and other sites' maps can show them ([cloudflare-zone.md](cloudflare-zone.md)).
+- **A second loop runs through OpenStreetMap and the Panoramax federation**: `panoramax.ocarroeletrico.com` is federated in `api.panoramax.xyz` (instance `olhoposto`, metadata harvested only — images stay on our server). A photo sent through olh'o'posto can end up tagged on OSM by a mapper, come back in the Overpass dump, and be returned by the federation API to `charger_photos.py`. `charger_photos.py` recognises photos hosted on `panoramax.ocarroeletrico.com` by their thumbnail URL (linking them directly, pointing `page` at our `/viewer`, and querying `panoramax.ocarroeletrico.com` only as a fallback when a new photo is not yet harvested or the federation API is down), and `ohmigo_dataset.py` deduplicates them against olh'o'posto's feed by both URL and `pic=` id so neither Postos PT nor ohmigo shows a photo twice.
+- **olh'o'posto is the only writer of photo data.** nap-dashboard only reads. olh'o'posto's photos are never copied: the model carries their links (the static link on `pictures.*` with `?v=<photo id>` for a main photo, the Panoramax thumbnail for the others), and the nap site also asks olh'o'posto's station and location JSON live when someone opens one, so a new photo shows in minutes. Only third-party photos (other instances' Panoramax photos, Commons) are copied to the nap site's `/photos/`, so the browser asks nothing of a third party.
+- **The zone's Hotlink Protection** answers `403` to an image request whose `Referer` is another site, except on `pictures.*` and `panoramax.*`, which a Configuration Rule leaves open so ohmigo's readers, the federated Panoramax viewer (`api.panoramax.xyz`) and other sites' maps can show them ([cloudflare-zone.md](cloudflare-zone.md)).
 
 ## 4. Contract table
 
