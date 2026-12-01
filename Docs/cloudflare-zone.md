@@ -18,7 +18,7 @@ The second zone (CEME's OMIE statistics domain) has its own settings and isn't c
 
 **Hotlink Protection is on** for the zone: a request for a `.gif`, `.ico`, `.jpg`, `.jpeg` or `.png` whose `Referer` is a site outside the zone gets `403` on a proxied host (`olhaoposto.*`, for one). Other images (WebP, SVG) and paths under a `hotlink-ok` folder are not covered. No `Referer`, or one from the zone, gets the image. `postos.*` is on GitHub Pages, not proxied, so it is not covered.
 
-**Except `pictures.*` and `panoramax.*`**, through a Configuration Rule that turns it off for those two hosts. olh'o'posto's static links and Panoramax thumbnails are meant for any app or map: the nap site, ohmigo (an assistant shows them on its own domain) and other sites' web maps load them in a browser. Without the rule they get `403` there. Check: `curl -e https://example.com/` on a static link answers `200`, on `olhaoposto.*/icon-192.png` `403`.
+**Except `pictures.*` and `panoramax.*`**, through a Configuration Rule that turns it off for those two hosts. olh'o'posto's static links and Panoramax thumbnails are meant for any app or map: the nap site, ohmigo (an assistant shows them on its own domain), the federated Panoramax viewer (`api.panoramax.xyz`) and other sites' web maps load them in a browser. Without the rule they get `403` there. Check: `curl -e https://example.com/` on a static link answers `200`, on `olhaoposto.*/icon-192.png` `403`.
 
 *Email Address Obfuscation*, *Rocket Loader* and Bot Fight Mode are off. A feature that injects scripts into pages can be blocked by a service's Content Security Policy: check the pages of every proxied service before turning one on.
 
