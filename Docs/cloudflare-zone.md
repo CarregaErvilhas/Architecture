@@ -8,7 +8,7 @@ This file says what each rule is for and who depends on it. The dashboard owns t
 
 - SSL mode **Full (strict)**, **IPv6** on and **Always Use HTTPS** on: Zerops origins need the first two.
 - **Minimum TLS** for the zone is 1.2, with 1.3 on.
-- The **R2 custom domains** (`pictures.*`, `maptiles.*` and AmpereArchive's host) require **TLS 1.3**. Older clients can't connect to them. The setting is per custom domain, not the zone's.
+- The **R2 custom domains** (`pictures.*`, `maptiles.*`, `proximacentauri.*` and AmpereArchive's host) require **TLS 1.3**. Older clients can't connect to them. The setting is per custom domain, not the zone's.
 - Cloudflare adds **HSTS** with `includeSubDomains` and preload, so every subdomain is committed to HTTPS.
 - One Configuration Rule: Hotlink Protection off on `pictures.*` and `panoramax.*` (below).
 
@@ -53,6 +53,9 @@ DDoS protection is in front of everything proxied.
 | `panoramax.*`, picture files (`/api/pictures/….jpg`) | Origin TTLs, 4xx never stored | A hidden photo answers 404 until approved |
 | `panoramax.*`, everything else | Never cached | Panoramax marks API, tiles and pages as `public` |
 | `maptiles.*`, except `current.json` | Long edge TTL, shorter browser TTL, 4xx not cached, query string out of the key | Files never change in place; `current.json` is the pointer |
+| `proximacentauri.*` | Edge and browser TTLs from the origin's `Cache-Control`, 4xx and 5xx never cached, query string out of the key | Files are overwritten in place with short TTLs and no purge; a query string can't force reads from R2 |
+
+The rules share one entry point ruleset: writing the whole ruleset replaces every rule. Add or edit a single rule instead, and check the others afterwards.
 
 ## Redirect rules
 

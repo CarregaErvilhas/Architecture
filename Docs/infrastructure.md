@@ -26,10 +26,10 @@ flowchart TB
   subgraph CF["Cloudflare (main zone Free + OMIE zone)"]
     direction TB
     DNS(["DNS + Proxy + Full Strict TLS"])
-    WAF(["WAF custom rules, 5 cache rules,<br/>1 rate-limit rule (/mcp), Access, Turnstile"])
+    WAF(["WAF custom rules, 6 cache rules,<br/>1 rate-limit rule (/mcp), Access, Turnstile"])
     WK(["Worker olhaoposto<br/>5 rate-limit bindings + 6h cron"])
     D1KV[("D1 pictures (EU) + KV olhaoposto-oauth")]
-    R2[("R2: ampere-archive, pictures,<br/>pictures-staging, panoramax, basemap")]
+    R2[("R2: ampere-archive, pictures,<br/>pictures-staging, panoramax, basemap,<br/>proximacentauri")]
   end
 
   REPOS -- push to main: Zerops webhook --> ZE
@@ -71,6 +71,7 @@ flowchart TB
 | `panoramax.ocarroeletrico.com` | Panoramax instance (federated in `api.panoramax.xyz` as `olhoposto`) | Zerops `Panoramax` → `pano` | Zerops webhook on push to `main` |
 | AmpereArchive public host | Current status and history, read-only, one path prefix only | R2 custom domain on the archive bucket | written by the collector |
 | `maptiles.ocarroeletrico.com` | Basemap pmtiles, glyphs, sprites | R2 `basemap` custom domain | `basemap-tiles.yml`, monthly |
+| `proximacentauri.ocarroeletrico.com` | nap-dashboard's volatile JSON, CORS open for `GET`/`HEAD` | R2 `proximacentauri` custom domain | provisioned; no workflow writes to it yet |
 
 The collector has no public route; its `/healthz` is for the Zerops checks.
 
@@ -110,13 +111,14 @@ One account, one main zone on the **Free plan**, plus a second zone for the OMIE
 | `pictures-staging` | R2 | no | Worker | Must be a separate bucket: everything in `pictures` is public. No lifecycle rule: the Worker still reads the staging copies of published photos |
 | `panoramax` | R2 | no | Panoramax `pano` | **No backup** of the original photos today |
 | `basemap` | R2 | yes, custom domain, TLS 1.3 minimum | nap site | Cache rule: 30 days, `current.json` never cached |
+| `proximacentauri` | R2 | yes, custom domain, TLS 1.3 minimum; `r2.dev` off | none yet; meant for nap-dashboard's volatile JSON | Western Europe location hint, no jurisdiction. Bucket CORS allows `GET`/`HEAD` from any origin. Cache rule: origin TTLs, 4xx and 5xx never cached |
 | `olhaoposto` | Worker | yes | everyone | Cron every 6 h; Workers Logs on; Free-plan 10 ms CPU per request |
 | D1 `pictures` | D1, EU jurisdiction | via Worker | Worker, GHA import | Free-plan daily write budget shapes the import (writes only what changed) |
 | `olhaoposto-oauth` | KV | via Worker | MCP OAuth grants | ID looked up by title at deploy, not committed |
 | Rate-limit bindings | Workers | — | upload, login, search, takedown, flag (`FLAG_LIMIT`) | In the Worker because the zone's single Free rate-limiting rule is taken |
 | Rate-limiting rule | WAF | — | ohmigo `/mcp`, any method, every host in the zone, per IP | The only one the Free plan allows. Live and enabled |
 | WAF custom rules | WAF | — | the archive's public host, Panoramax reports (only from the Worker) | |
-| Cache rules | Cache | — | `pictures`, `maptiles`, two for `panoramax` | Panoramax sends `public` on everything; the rules stop the API and tiles being cached |
+| Cache rules | Cache | — | ohmigo `/dados`, `pictures`, `maptiles`, `proximacentauri`, two for `panoramax` | Panoramax sends `public` on everything; the rules stop the API and tiles being cached |
 | Access application | Zero Trust Free | — | olh'o'posto `/admin*` | Login screen before the Worker |
 | Turnstile | — | — | olh'o'posto upload and takedown forms | |
 
@@ -217,7 +219,7 @@ Names only. Values are in the platform's secret store, never in a repo.
 | Zerops `mcp` | `CEME_API_KEY`, `DATASET_URL`, `HEALTHZ_TOKEN`, optional `ARCHIVE_STATUS_URL`, `OPENAI_APPS_CHALLENGE`, `SITE_USAGE_URL`, `CEME_API_URL` |
 | Zerops `pano` | `FS_URL` (R2 keys inside), `FLASK_SECRET_KEY` |
 | Worker | `PANORAMAX_TOKEN`, `PANORAMAX_REPORT_KEY`, `OSM_CLIENT_ID`, `OSM_CLIENT_SECRET`, `TURNSTILE_SECRET`, `TURNSTILE_SITEKEY`, `CF_CACHE_PURGE_TOKEN`, `CF_ZONE_ID` |
-| nap-dashboard Actions | `PUSH_APP_PRIVATE_KEY`, `TRACKER_URL`, `OPENCODE_API_KEY`, `R2_ACCESS_KEY_ID`, `R2_SECRET_ACCESS_KEY` (variables: `PUSH_APP_CLIENT_ID`, `AMPERE_ARCHIVE_URL`, `NAP_STATUS_SOURCE`, `R2_ACCOUNT_ID`, `OPENCODE_MODEL`) |
+| nap-dashboard Actions | `PUSH_APP_PRIVATE_KEY`, `TRACKER_URL`, `OPENCODE_API_KEY`, `R2_ACCESS_KEY_ID`, `R2_SECRET_ACCESS_KEY` (token scoped to `basemap`), `PROXIMACENTAURI_R2_ACCESS_KEY_ID`, `PROXIMACENTAURI_R2_SECRET_ACCESS_KEY` (token scoped to `proximacentauri`) (variables: `PUSH_APP_CLIENT_ID`, `AMPERE_ARCHIVE_URL`, `NAP_STATUS_SOURCE`, `R2_ACCOUNT_ID`, `OPENCODE_MODEL`) |
 | ohmigo-mcp Actions | `OFFERS_APP_PRIVATE_KEY` (variable `OFFERS_APP_CLIENT_ID`); optional `ANTHROPIC_API_KEY` for `evals.yml` |
 | OlhaOPosto Actions | `CLOUDFLARE_API_TOKEN`, `CLOUDFLARE_ACCOUNT_ID` |
 | `_OCE` Actions | `OCE_APP_PRIVATE_KEY` (variable `OCE_APP_CLIENT_ID`) |
