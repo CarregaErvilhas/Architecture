@@ -330,7 +330,7 @@ R2 lifecycle and retention: `ampere-archive` expires `raw/` after 7 days and has
 ### How the clocks line up
 
 - **The day's data arrives four times.** The Overpass dump changes at 00:49 and 12:49. `refresh.yml` runs two hours after each of those, and at the two points between. `pages.yml` follows each run. The olh'o'posto import (`:23`) and ohmigo's hourly check pick up the new model within the next hour.
-- **Every hour**, in order: `:07` nap `hourly.yml`, `:17` Panoramax `db refresh`, `:23` olh'o'posto import. `hourly.yml` deploys Pages once, after both its products.
+- **Every hour**, in order: `:07` nap `hourly.yml`, `:17` Panoramax `db refresh`, `:23` olh'o'posto import. `hourly.yml` dispatches Pages at most once per run, when at least one of its two products succeeded, so a Pages deploy doesn't mean both are fresh. A run that finds both recent enough skips them and the dispatch.
 - **Every Monday**: `05:17` ocarroeletrico.com rebuild, `06:00` nap weekly report (then the agent), `06:41` link check, `07:00` offers scrape.
 - **Shared writers are few and known.** D1 has two scheduled writers, the hourly import and the Worker's 6-hour cron, and both run station merges through the same `src/merge.ts`. Users write it too, through the Worker. Panoramax's Postgres has two writers: the API and the picture worker. nap's Pages site has one writer, `pages.yml`, whose `pages` concurrency group queues deploys instead of cancelling them.
 - **The collector is the only clock that never stops.** A missed minute is a gap in the history, which `polls` records. Every other job catches up on its next run.
