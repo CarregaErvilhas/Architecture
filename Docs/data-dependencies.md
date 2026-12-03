@@ -194,7 +194,7 @@ What to read from it:
 
 ## 3. Photos
 
-Photos are the only data that flows both ways between two projects.
+How olh'o'posto's photos reach the network model, the nap site and ohmigo.
 
 ```mermaid
 flowchart LR
