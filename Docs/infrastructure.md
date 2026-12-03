@@ -128,7 +128,7 @@ One account, one main zone on the **Free plan**, plus a second zone for the OMIE
 
 ## 5. GitHub Actions
 
-GitHub delivers this organisation's `schedule` runs hours late and folds the missed ones into one, so the Worker `gh-dispatch` starts the time-sensitive ones with `workflow_dispatch`: `hourly.yml` and olh'o'posto's `import-stations.yml` every hour, `healthz.yml` every 15 minutes and the data runs of `refresh.yml` four times a day. The times are in nap-dashboard `workers/dispatch/src/targets.js`; the weekly report is disabled there and still runs from its own cron. The workflows' own crons stay as a fallback.
+GitHub delivers this organisation's `schedule` runs hours late and folds the missed ones into one, so the Worker `gh-dispatch` starts the time-sensitive ones with `workflow_dispatch`: `hourly.yml` and olh'o'posto's `import-stations.yml` every hour, `healthz.yml` every 15 minutes the data runs of `refresh.yml` four times a day and its weekly report. The times are in nap-dashboard `workers/dispatch/src/targets.js`. The workflows' own crons stay as a fallback; gate jobs in `hourly.yml` and `refresh.yml` make a late one exit when the work is done.
 
 Public repos run Actions minutes for free; AmpereArchive is private and only runs CI. Actions are pinned by SHA everywhere and Dependabot bumps them.
 
@@ -155,7 +155,7 @@ Public repos run Actions minutes for free; AmpereArchive is private and only run
 | `_OCE` | `update-submodules.yml` | daily (`17 4 * * *`) | Bumps all 9 submodule pointers to `main` HEAD | `OCE_APP` |
 | AmpereArchive | `ci.yml` | push, PRs | `npm test` | none |
 
-Three GitHub Apps exist only to push or open PRs in a way that triggers workflows (`PUSH_APP` in nap-dashboard, `OFFERS_APP` in ohmigo-mcp, `OCE_APP` in `_OCE`; a `GITHUB_TOKEN` push does not trigger downstream workflows). Their tokens are minted per job and live one hour.
+Three GitHub Apps exist only to push or open PRs in a way that triggers workflows (`PUSH_APP` in nap-dashboard, `OFFERS_APP` in ohmigo-mcp, `OCE_APP` in `_OCE`; a `GITHUB_TOKEN` push does not trigger downstream workflows). Their tokens are minted per job and live one hour. A fourth App signs in the Worker `gh-dispatch`: it has Actions read and write only, so it can't push, and the Worker mints a one-hour token for the repositories of each slot.
 
 ### Shared CI, submodules and trust boundaries
 
@@ -224,7 +224,7 @@ Names only. Values are in the platform's secret store, never in a repo.
 | Zerops `mcp` | `CEME_API_KEY`, `DATASET_URL`, `HEALTHZ_TOKEN`, optional `ARCHIVE_STATUS_URL`, `OPENAI_APPS_CHALLENGE`, `SITE_USAGE_URL`, `CEME_API_URL` |
 | Zerops `pano` | `FS_URL` (R2 keys inside), `FLASK_SECRET_KEY` |
 | Worker `olhaoposto` | `PANORAMAX_TOKEN`, `PANORAMAX_REPORT_KEY`, `OSM_CLIENT_ID`, `OSM_CLIENT_SECRET`, `TURNSTILE_SECRET`, `TURNSTILE_SITEKEY`, `CF_CACHE_PURGE_TOKEN`, `CF_ZONE_ID` |
-| Worker `gh-dispatch` | `GH_DISPATCH_TOKEN` (fine-grained token, Actions read and write on nap-dashboard and OlhaOPosto only; it expires) |
+| Worker `gh-dispatch` | `DISPATCH_APP_PRIVATE_KEY` (variable `DISPATCH_APP_CLIENT_ID`): key of a GitHub App with Actions read and write on nap-dashboard and OlhaOPosto only |
 | nap-dashboard Actions | `PUSH_APP_PRIVATE_KEY`, `TRACKER_URL`, `OPENCODE_API_KEY`, `R2_ACCESS_KEY_ID`, `R2_SECRET_ACCESS_KEY` (token scoped to `basemap`), `PROXIMACENTAURI_R2_ACCESS_KEY_ID`, `PROXIMACENTAURI_R2_SECRET_ACCESS_KEY` (token scoped to `proximacentauri`) (variables: `PUSH_APP_CLIENT_ID`, `AMPERE_ARCHIVE_URL`, `NAP_STATUS_SOURCE`, `R2_ACCOUNT_ID`, `OPENCODE_MODEL`) |
 | ohmigo-mcp Actions | `OFFERS_APP_PRIVATE_KEY` (variable `OFFERS_APP_CLIENT_ID`); optional `ANTHROPIC_API_KEY` for `evals.yml` |
 | OlhaOPosto Actions | `CLOUDFLARE_API_TOKEN`, `CLOUDFLARE_ACCOUNT_ID` |
