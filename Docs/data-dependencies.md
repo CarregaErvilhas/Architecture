@@ -31,8 +31,7 @@ flowchart LR
   subgraph ND["nap-dashboard"]
     REF(["refresh.yml<br/>4x/day + weekly report"])
     AG(["agents.yml<br/>after weekly report"])
-    H24(["network-24h.yml, hourly :07"])
-    SH(["site-history.yml, hourly :17"])
+    HR(["hourly.yml, hourly :07"])
     BM(["basemap-tiles.yml, monthly"])
     PG(["pages.yml<br/>the only Pages publisher"])
   end
@@ -40,6 +39,7 @@ flowchart LR
   SDATA[/"site/data/*.json"/]
   SHARDS[/"data/sites/xx.json.gz<br/>256 shards (FNV-1a)"/]
   CHG[/"data/changes.json"/]
+  R2P[/"R2 proximacentauri<br/>chargers.json, changes.json, shards"/]
   TILES[/"R2 basemap<br/>portugal-*.pmtiles + current.json"/]
 
   subgraph OH["ohmigo-mcp"]
@@ -67,14 +67,14 @@ flowchart LR
   CAT --> REF
   TRK -. weekly report only .-> REF
   PARQ --> REF
-  PARQ --> H24
-  PARQ --> SH
+  PARQ --> HR
   PROTO --> BM --> TILES
 
   REF -- nap-static artifact (weekly) --> AG
   REF -- network artifact --> PG
-  H24 -- network-24h artifact --> PG
-  SH -- site-history artifact --> PG
+  HR -- network-24h + site-history artifacts --> PG
+  REF -- publish_r2 --> R2P
+  HR -- publish_r2 --> R2P
   PG --> MODEL
   PG --> SDATA
   PG --> SHARDS
@@ -259,11 +259,11 @@ Every published artifact, who writes it, who reads it, how often, and what stops
 | --- | --- | --- | --- | --- |
 | NAP DATEX II feeds (external) | the NAP | collector, ohmigo, nap `refresh` | static ~daily, status ~every minute | Each parser has its own guards. The same synthetic fixture set (SHA-checked, byte-identical) runs in all three repos' tests; known differences are marked expected-fail. |
 | Archive current status | AmpereArchive collector | nap site (browser), ohmigo, nap refresh (optional) | ~every minute | Versioned by path: `v1/` changes only with an incompatible format, so a breaking change goes to `v2/` while readers stay on `v1/`. Consumers check age and the DATEX II status list. |
-| Archive history tables + manifest | AmpereArchive collector | nap `refresh`, `network-24h`, `site-history` (DuckDB) | hourly | Versioned by path (`v1/`, as above). nap tests on synthetic data; `anchor_mismatch` must stay 0. |
-| `/ohmigo/chargers.json` (network model) | nap `refresh.yml` → `pages.yml` | ohmigo, olh'o'posto import, nap site (via `site/data`) | 4×/day | `pipeline_guard`, `model_parity`, `validate_site`, `stage_network` (schema, minimum sites). Consumers check `SCHEMA` (ohmigo) or refuse mass removals (olh'o'posto). |
+| Archive history tables + manifest | AmpereArchive collector | nap `refresh.yml`, `hourly.yml` (DuckDB) | hourly | Versioned by path (`v1/`, as above). nap tests on synthetic data; `anchor_mismatch` must stay 0. |
+| `/ohmigo/chargers.json` (network model) | nap `refresh.yml` → `pages.yml` and, via `publish_r2`, R2 `proximacentauri` `/chargers.json` | ohmigo, olh'o'posto import, nap site (via `site/data`) | 4×/day | `pipeline_guard`, `model_parity`, `validate_site`, `stage_network` (schema, minimum sites); `publish_r2` re-checks the model before the R2 upload. Consumers check `SCHEMA` (ohmigo) or refuse mass removals (olh'o'posto). |
 | `site/data/*.json` | nap `pages.yml` | nap site | 4×/day | `validate_site`, `model_parity` |
-| `data/sites/<xx>.json.gz` | nap `site-history.yml` | nap site (`uso.js`), ohmigo (`usage.js`) | hourly | `validate_site` checks the shard hash in Python and `uso.js`. nap's `test_site_history.py` and ohmigo's `test/usage.test.js` assert the same `(id, shard)` vectors. |
-| `data/changes.json` | nap `network-24h.yml` | nap site | hourly | Same trust filters as the network artifact; under 2 MB |
+| `data/sites/<xx>.json.gz` | nap `hourly.yml` → `pages.yml` and R2 `proximacentauri` | nap site (`uso.js`), ohmigo (`usage.js`) | hourly | `validate_site` checks the shard hash in Python and `uso.js`. nap's `test_site_history.py` and ohmigo's `test/usage.test.js` assert the same `(id, shard)` vectors. `publish_r2` re-checks the files before the R2 upload. |
+| `data/changes.json` (`/changes.json` on R2) | nap `hourly.yml` → `pages.yml` and R2 `proximacentauri` | nap site | hourly | Same trust filters as the network artifact; under 2 MB; `publish_r2` re-checks it before the R2 upload |
 | `nap-static` artifact | nap `refresh.yml` (weekly) | nap `agents.yml` | weekly (Monday) | Workflow artifact handed off on `workflow_run` |
 | `/photos/*.jpg` (OSM and Commons photos) | nap `refresh` | nap site | 4×/day | `stage_network`: name pattern, JPEG, size, count |
 | olh'o'posto `main-photos`, `photos.json` | olh'o'posto Worker | nap `charger_photos.py` | on demand | nap keeps the last copy when the API fails. No version. `photos.json` is purged when a photo changes |
