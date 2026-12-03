@@ -28,12 +28,15 @@ flowchart TB
     DNS(["DNS + Proxy + Full Strict TLS"])
     WAF(["WAF custom rules, 6 cache rules,<br/>1 rate-limit rule (/mcp), Access, Turnstile"])
     WK(["Worker olhaoposto<br/>5 rate-limit bindings + 6h cron"])
+    WD(["Worker gh-dispatch<br/>1 cron trigger, no route"])
     D1KV[("D1 pictures (EU) + KV olhaoposto-oauth")]
     R2[("R2: ampere-archive, pictures,<br/>pictures-staging, panoramax, basemap,<br/>proximacentauri")]
   end
 
   REPOS -- push to main: Zerops webhook --> ZE
   REPOS -- push to main: Workers Builds --> WK
+  REPOS -- push to main: Workers Builds --> WD
+  WD -- workflow_dispatch (GitHub API) --> GHA
   REPOS --> GHA
   GHA -- deploy-pages (OIDC) --> PAGES
   GHA -- Wrangler D1 API token (hourly) --> D1KV
@@ -71,7 +74,7 @@ flowchart TB
 | `panoramax.ocarroeletrico.com` | Panoramax instance (federated in `api.panoramax.xyz` as `olhoposto`) | Zerops `Panoramax` → `pano` | Zerops webhook on push to `main` |
 | AmpereArchive public host | Current status and history, read-only, one path prefix only | R2 custom domain on the archive bucket | written by the collector |
 | `maptiles.ocarroeletrico.com` | Basemap pmtiles, glyphs, sprites | R2 `basemap` custom domain | `basemap-tiles.yml`, monthly |
-| `proximacentauri.ocarroeletrico.com` | nap-dashboard's volatile JSON, CORS open for `GET`/`HEAD` | R2 `proximacentauri` custom domain | provisioned; no workflow writes to it yet |
+| `proximacentauri.ocarroeletrico.com` | nap-dashboard's volatile JSON, CORS open for `GET`/`HEAD` | R2 `proximacentauri` custom domain | written by nap-dashboard's `refresh.yml` and `hourly.yml` |
 
 The collector has no public route; its `/healthz` is for the Zerops checks.
 
@@ -111,8 +114,9 @@ One account, one main zone on the **Free plan**, plus a second zone for the OMIE
 | `pictures-staging` | R2 | no | Worker | Must be a separate bucket: everything in `pictures` is public. No lifecycle rule: the Worker still reads the staging copies of published photos |
 | `panoramax` | R2 | no | Panoramax `pano` | **No backup** of the original photos today |
 | `basemap` | R2 | yes, custom domain, TLS 1.3 minimum | nap site | Cache rule: 30 days, `current.json` never cached |
-| `proximacentauri` | R2 | yes, custom domain, TLS 1.3 minimum; `r2.dev` off | none yet; meant for nap-dashboard's volatile JSON | Western Europe location hint, no jurisdiction. Bucket CORS allows `GET`/`HEAD` from any origin. Cache rule: origin TTLs, 4xx and 5xx never cached |
+| `proximacentauri` | R2 | yes, custom domain, TLS 1.3 minimum; `r2.dev` off | nap-dashboard `refresh.yml` and `hourly.yml` (write) | Western Europe location hint, no jurisdiction. Bucket CORS allows `GET`/`HEAD` from any origin. Cache rule: origin TTLs, 4xx and 5xx never cached |
 | `olhaoposto` | Worker | yes | everyone | Cron every 6 h; Workers Logs on; Free-plan 10 ms CPU per request |
+| `gh-dispatch` | Worker | no (no route, no `workers.dev`) | starts scheduled workflows in nap-dashboard and OlhaOPosto | One Cron Trigger; Workers Logs on; code in nap-dashboard `workers/dispatch/`, deployed by Workers Builds |
 | D1 `pictures` | D1, EU jurisdiction | via Worker | Worker, GHA import | Free-plan daily write budget shapes the import (writes only what changed) |
 | `olhaoposto-oauth` | KV | via Worker | MCP OAuth grants | ID looked up by title at deploy, not committed |
 | Rate-limit bindings | Workers | — | upload, login, search, takedown, flag (`FLAG_LIMIT`) | In the Worker because the zone's single Free rate-limiting rule is taken |
@@ -124,13 +128,14 @@ One account, one main zone on the **Free plan**, plus a second zone for the OMIE
 
 ## 5. GitHub Actions
 
+GitHub delivers this organisation's `schedule` runs hours late and folds the missed ones into one, so the Worker `gh-dispatch` starts the time-sensitive ones with `workflow_dispatch`: `hourly.yml` and olh'o'posto's `import-stations.yml` every hour, `healthz.yml` every 15 minutes the data runs of `refresh.yml` four times a day and its weekly report. The times are in nap-dashboard `workers/dispatch/src/targets.js`. The workflows' own crons stay as a fallback; gate jobs in `hourly.yml` and `refresh.yml` make a late one exit when the work is done.
+
 Public repos run Actions minutes for free; AmpereArchive is private and only runs CI. Actions are pinned by SHA everywhere and Dependabot bumps them.
 
 | Repo | Workflow | When | What it does | Credentials it uses |
 | --- | --- | --- | --- | --- |
 | nap-dashboard | `refresh.yml` | 4×/day + weekly report on Monday | Whole pipeline, guards, uploads the `network` artifact; weekly run commits the reports | Push App (weekly publish), tracker URL secret |
-| nap-dashboard | `network-24h.yml` | hourly | Last 24 h from the archive → artifact | none |
-| nap-dashboard | `site-history.yml` | hourly | Per-socket usage shards → artifact | none |
+| nap-dashboard | `hourly.yml` | hourly | Last 24 h and per-socket usage shards from the archive → artifacts and R2 `proximacentauri` | R2 token scoped to `proximacentauri` (publish job only) |
 | nap-dashboard | `pages.yml` | after each of the above, and on push | Picks the newest trusted artifact, validates, deploys Pages, IndexNow | GitHub OIDC (`id-token: write`, `pages: write`) |
 | nap-dashboard | `basemap-tiles.yml` | monthly | Cuts Portugal from the Protomaps build, uploads over R2's S3 API | R2 token scoped to `basemap` |
 | nap-dashboard | `agents.yml` | after the weekly report | Anomaly agent (a model with a shell) on its own runner; auto-commits `Agents-outputs/*` (only `scripts/anomalias_check.py` stays in the artifact for review) | `OPENCODE_API_KEY`, Push App |
@@ -150,7 +155,7 @@ Public repos run Actions minutes for free; AmpereArchive is private and only run
 | `_OCE` | `update-submodules.yml` | daily (`17 4 * * *`) | Bumps all 9 submodule pointers to `main` HEAD | `OCE_APP` |
 | AmpereArchive | `ci.yml` | push, PRs | `npm test` | none |
 
-Three GitHub Apps exist only to push or open PRs in a way that triggers workflows (`PUSH_APP` in nap-dashboard, `OFFERS_APP` in ohmigo-mcp, `OCE_APP` in `_OCE`; a `GITHUB_TOKEN` push does not trigger downstream workflows). Their tokens are minted per job and live one hour.
+Three GitHub Apps exist only to push or open PRs in a way that triggers workflows (`PUSH_APP` in nap-dashboard, `OFFERS_APP` in ohmigo-mcp, `OCE_APP` in `_OCE`; a `GITHUB_TOKEN` push does not trigger downstream workflows). Their tokens are minted per job and live one hour. A fourth App signs in the Worker `gh-dispatch`: it has Actions read and write only, so it can't push, and the Worker mints a one-hour token for the repositories of each slot.
 
 ### Shared CI, submodules and trust boundaries
 
@@ -218,7 +223,8 @@ Names only. Values are in the platform's secret store, never in a repo.
 | Zerops CEME `api` | `JWT_SECRET`, `DATABASE_APP_URL`, `CEME_API_KEY` (+ `CEME_API_KEY_RATE_LIMIT`); `DATABASE_MIGRATE_URL` used only in `initCommands` and stripped via `env -u` |
 | Zerops `mcp` | `CEME_API_KEY`, `DATASET_URL`, `HEALTHZ_TOKEN`, optional `ARCHIVE_STATUS_URL`, `OPENAI_APPS_CHALLENGE`, `SITE_USAGE_URL`, `CEME_API_URL` |
 | Zerops `pano` | `FS_URL` (R2 keys inside), `FLASK_SECRET_KEY` |
-| Worker | `PANORAMAX_TOKEN`, `PANORAMAX_REPORT_KEY`, `OSM_CLIENT_ID`, `OSM_CLIENT_SECRET`, `TURNSTILE_SECRET`, `TURNSTILE_SITEKEY`, `CF_CACHE_PURGE_TOKEN`, `CF_ZONE_ID` |
+| Worker `olhaoposto` | `PANORAMAX_TOKEN`, `PANORAMAX_REPORT_KEY`, `OSM_CLIENT_ID`, `OSM_CLIENT_SECRET`, `TURNSTILE_SECRET`, `TURNSTILE_SITEKEY`, `CF_CACHE_PURGE_TOKEN`, `CF_ZONE_ID` |
+| Worker `gh-dispatch` | `DISPATCH_APP_PRIVATE_KEY` (variable `DISPATCH_APP_CLIENT_ID`): key of a GitHub App with Actions read and write on nap-dashboard and OlhaOPosto only |
 | nap-dashboard Actions | `PUSH_APP_PRIVATE_KEY`, `TRACKER_URL`, `OPENCODE_API_KEY`, `R2_ACCESS_KEY_ID`, `R2_SECRET_ACCESS_KEY` (token scoped to `basemap`), `PROXIMACENTAURI_R2_ACCESS_KEY_ID`, `PROXIMACENTAURI_R2_SECRET_ACCESS_KEY` (token scoped to `proximacentauri`) (variables: `PUSH_APP_CLIENT_ID`, `AMPERE_ARCHIVE_URL`, `NAP_STATUS_SOURCE`, `R2_ACCOUNT_ID`, `OPENCODE_MODEL`) |
 | ohmigo-mcp Actions | `OFFERS_APP_PRIVATE_KEY` (variable `OFFERS_APP_CLIENT_ID`); optional `ANTHROPIC_API_KEY` for `evals.yml` |
 | OlhaOPosto Actions | `CLOUDFLARE_API_TOKEN`, `CLOUDFLARE_ACCOUNT_ID` |

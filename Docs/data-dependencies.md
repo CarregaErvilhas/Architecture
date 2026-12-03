@@ -31,8 +31,7 @@ flowchart LR
   subgraph ND["nap-dashboard"]
     REF(["refresh.yml<br/>4x/day + weekly report"])
     AG(["agents.yml<br/>after weekly report"])
-    H24(["network-24h.yml, hourly :07"])
-    SH(["site-history.yml, hourly :17"])
+    HR(["hourly.yml, hourly :07"])
     BM(["basemap-tiles.yml, monthly"])
     PG(["pages.yml<br/>the only Pages publisher"])
   end
@@ -40,6 +39,7 @@ flowchart LR
   SDATA[/"site/data/*.json"/]
   SHARDS[/"data/sites/xx.json.gz<br/>256 shards (FNV-1a)"/]
   CHG[/"data/changes.json"/]
+  R2P[/"R2 proximacentauri<br/>chargers.json, changes.json, shards"/]
   TILES[/"R2 basemap<br/>portugal-*.pmtiles + current.json"/]
 
   subgraph OH["ohmigo-mcp"]
@@ -67,14 +67,14 @@ flowchart LR
   CAT --> REF
   TRK -. weekly report only .-> REF
   PARQ --> REF
-  PARQ --> H24
-  PARQ --> SH
+  PARQ --> HR
   PROTO --> BM --> TILES
 
   REF -- nap-static artifact (weekly) --> AG
   REF -- network artifact --> PG
-  H24 -- network-24h artifact --> PG
-  SH -- site-history artifact --> PG
+  HR -- network-24h + site-history artifacts --> PG
+  REF -- publish_r2 --> R2P
+  HR -- publish_r2 --> R2P
   PG --> MODEL
   PG --> SDATA
   PG --> SHARDS
@@ -259,11 +259,11 @@ Every published artifact, who writes it, who reads it, how often, and what stops
 | --- | --- | --- | --- | --- |
 | NAP DATEX II feeds (external) | the NAP | collector, ohmigo, nap `refresh` | static ~daily, status ~every minute | Each parser has its own guards. The same synthetic fixture set (SHA-checked, byte-identical) runs in all three repos' tests; known differences are marked expected-fail. |
 | Archive current status | AmpereArchive collector | nap site (browser), ohmigo, nap refresh (optional) | ~every minute | Versioned by path: `v1/` changes only with an incompatible format, so a breaking change goes to `v2/` while readers stay on `v1/`. Consumers check age and the DATEX II status list. |
-| Archive history tables + manifest | AmpereArchive collector | nap `refresh`, `network-24h`, `site-history` (DuckDB) | hourly | Versioned by path (`v1/`, as above). nap tests on synthetic data; `anchor_mismatch` must stay 0. |
-| `/ohmigo/chargers.json` (network model) | nap `refresh.yml` → `pages.yml` | ohmigo, olh'o'posto import, nap site (via `site/data`) | 4×/day | `pipeline_guard`, `model_parity`, `validate_site`, `stage_network` (schema, minimum sites). Consumers check `SCHEMA` (ohmigo) or refuse mass removals (olh'o'posto). |
+| Archive history tables + manifest | AmpereArchive collector | nap `refresh.yml`, `hourly.yml` (DuckDB) | hourly | Versioned by path (`v1/`, as above). nap tests on synthetic data; `anchor_mismatch` must stay 0. |
+| `/ohmigo/chargers.json` (network model) | nap `refresh.yml` → `pages.yml` and, via `publish_r2`, R2 `proximacentauri` `/chargers.json` | ohmigo, olh'o'posto import, nap site (via `site/data`) | 4×/day | `pipeline_guard`, `model_parity`, `validate_site`, `stage_network` (schema, minimum sites); `publish_r2` re-checks the model before the R2 upload. Consumers check `SCHEMA` (ohmigo) or refuse mass removals (olh'o'posto). |
 | `site/data/*.json` | nap `pages.yml` | nap site | 4×/day | `validate_site`, `model_parity` |
-| `data/sites/<xx>.json.gz` | nap `site-history.yml` | nap site (`uso.js`), ohmigo (`usage.js`) | hourly | `validate_site` checks the shard hash in Python and `uso.js`. nap's `test_site_history.py` and ohmigo's `test/usage.test.js` assert the same `(id, shard)` vectors. |
-| `data/changes.json` | nap `network-24h.yml` | nap site | hourly | Same trust filters as the network artifact; under 2 MB |
+| `data/sites/<xx>.json.gz` | nap `hourly.yml` → `pages.yml` and R2 `proximacentauri` | nap site (`uso.js`), ohmigo (`usage.js`) | hourly | `validate_site` checks the shard hash in Python and `uso.js`. nap's `test_site_history.py` and ohmigo's `test/usage.test.js` assert the same `(id, shard)` vectors. `publish_r2` re-checks the files before the R2 upload. |
+| `data/changes.json` (`/changes.json` on R2) | nap `hourly.yml` → `pages.yml` and R2 `proximacentauri` | nap site | hourly | Same trust filters as the network artifact; under 2 MB; `publish_r2` re-checks it before the R2 upload |
 | `nap-static` artifact | nap `refresh.yml` (weekly) | nap `agents.yml` | weekly (Monday) | Workflow artifact handed off on `workflow_run` |
 | `/photos/*.jpg` (OSM and Commons photos) | nap `refresh` | nap site | 4×/day | `stage_network`: name pattern, JPEG, size, count |
 | olh'o'posto `main-photos`, `photos.json` | olh'o'posto Worker | nap `charger_photos.py` | on demand | nap keeps the last copy when the API fails. No version. `photos.json` is purged when a photo changes |
@@ -279,7 +279,7 @@ Every published artifact, who writes it, who reads it, how often, and what stops
 
 ## 5. Schedules: every cron and timer that moves data
 
-What runs on its own, on each platform, and what it reads and writes. All times are **UTC**, the cron's own clock. Event-driven jobs (push, tag, PR) are left out unless they move data.
+What runs on its own, on each platform, and what it reads and writes. All times are **UTC**, the cron's own clock. GitHub delivers this organisation's crons hours late, so the Worker `gh-dispatch` (under Cloudflare below) starts the time-sensitive workflows; their own crons are a fallback. Event-driven jobs (push, tag, PR) are left out unless they move data.
 
 ### GitHub Actions
 
@@ -288,10 +288,9 @@ What runs on its own, on each platform, and what it reads and writes. All times 
 | nap-dashboard | `refresh.yml` "Network data" | `49 2,8,14,20 * * *` | NAP static (+ status unless `archive`), MOBI.Data, DGEG, Overpass dump, umap, Geofabrik (first run of the UTC day), CAOP, model catalogue, archive Parquet, olh'o'posto photos API, Panoramax | `network` artifact (14 days) → dispatches `pages.yml` |
 | nap-dashboard | `refresh.yml` "Weekly report" | `0 6 * * 1` | the same, plus the operator error tracker | commits `facts.md`, `errors.md`, `novidades.md`, `network-census.json`, `site/` → `pages.yml`; completion triggers `agents.yml` |
 | nap-dashboard | `agents.yml` | after the weekly report (`workflow_run`) | the weekly data | commits `Agents-outputs/` through the Push App |
-| nap-dashboard | `network-24h.yml` | `7 * * * *` | archive Parquet, last 24 h | `network-24h` artifact (2 days) → `pages.yml` |
-| nap-dashboard | `site-history.yml` | `17 * * * *` | archive Parquet; own state in Actions cache | `site-history` artifact (2 days) → `pages.yml` |
+| nap-dashboard | `hourly.yml` | `7 * * * *` | archive Parquet, last 24 h and per-site history; own state in Actions cache | `network-24h` and `site-history` artifacts (2 days) → R2 `proximacentauri`; dispatches `pages.yml` |
 | nap-dashboard | `basemap-tiles.yml` | `17 3 9 * *` (9th of each month) | the latest Protomaps planet build | new `portugal-*.pmtiles` + `current.json` in R2 `basemap` |
-| nap-dashboard | `pages.yml` | none: dispatched by `refresh.yml`, `network-24h.yml`, `site-history.yml`, or push to `site/**`, `brand`, `facts.md`, `errors.md`, `novidades.md`, `pages.yml` | newest trusted artifacts | the Pages site, `chargers.json`, shards, photos; IndexNow on push |
+| nap-dashboard | `pages.yml` | none: dispatched by `refresh.yml`, `hourly.yml`, or push to `site/**`, `brand`, `facts.md`, `errors.md`, `novidades.md`, `pages.yml` | newest trusted artifacts | the Pages site, `chargers.json`, shards, photos; IndexNow on push |
 | OlhaOPosto | `import-stations.yml` | `23 * * * *` | nap `chargers.json` | D1 (only changed rows; no-op when `generatedAt` is unchanged) |
 | ohmigo-mcp | `offers.yml` | `0 7 * * 1` | the community price blog | a PR changing `offers/custofinal.json` (a person merges) |
 | OCarroEletrico | `pages.yml` | `17 5 * * 1` (and on push) | Voltaria submodule, `incentives.json` dated by build day | ocarroeletrico.com |
@@ -323,6 +322,7 @@ Zerops has one real crontab entry. The rest of the scheduled work runs as timers
 | Resource | Schedule | What it does |
 | --- | --- | --- |
 | Worker `olhaoposto` cron trigger | `0 */6 * * *` | In order, sharing one subrequest budget: retries photo hides that failed halfway and follows Panoramax auto-hide reports (`takedown.ts`); a batch of pseudonym credit rewrites (`credit.ts`); what the merges of stations under construction left (`construction.ts`); syncs Panoramax tags after photo moves (`move.ts`); drains queued CDN cache purges (`publish.ts`); purges soft-deleted comments (`comments.ts`); purges expired OAuth grants from KV (`oauth.ts`) |
+| Worker `gh-dispatch` cron trigger | `0,7,22,23,37,49,52 * * * *` | Starts with `workflow_dispatch`: `hourly.yml` (`:07`), `healthz.yml` (`:07`, `:22`, `:37`, `:52`), olh'o'posto `import-stations.yml` (`:23`) the `refresh.yml` data runs (`:49` at 02, 08, 14 and 20) and its weekly report (Monday `06:00`). The table is in nap-dashboard `workers/dispatch/src/targets.js` |
 | Cache rules (`pictures`, `maptiles`, `panoramax`) | time-based, not cron | 30-day edge TTL on the static buckets; freshness comes from purges and from `current.json`, which is never cached |
 
 R2 lifecycle and retention: `ampere-archive` expires `raw/` after 7 days and has Bucket Lock on `v1/country=`. `pictures-staging` has no lifecycle rule yet while the Worker still reads staging copies of published photos (main-photo choice, construction merge, thumbnails).
@@ -330,7 +330,7 @@ R2 lifecycle and retention: `ampere-archive` expires `raw/` after 7 days and has
 ### How the clocks line up
 
 - **The day's data arrives four times.** The Overpass dump changes at 00:49 and 12:49. `refresh.yml` runs two hours after each of those, and at the two points between. `pages.yml` follows each run. The olh'o'posto import (`:23`) and ohmigo's hourly check pick up the new model within the next hour.
-- **Every hour**, in order: `:07` network-24h, `:17` site-history and Panoramax `db refresh`, `:23` olh'o'posto import. The two nap jobs each deploy Pages, so the site redeploys twice an hour.
+- **Every hour**, in order: `:07` nap `hourly.yml`, `:17` Panoramax `db refresh`, `:23` olh'o'posto import. `hourly.yml` dispatches Pages at most once per run, when at least one of its two products succeeded, so a Pages deploy doesn't mean both are fresh. A run that finds both recent enough skips them and the dispatch.
 - **Every Monday**: `05:17` ocarroeletrico.com rebuild, `06:00` nap weekly report (then the agent), `06:41` link check, `07:00` offers scrape.
 - **Shared writers are few and known.** D1 has two scheduled writers, the hourly import and the Worker's 6-hour cron, and both run station merges through the same `src/merge.ts`. Users write it too, through the Worker. Panoramax's Postgres has two writers: the API and the picture worker. nap's Pages site has one writer, `pages.yml`, whose `pages` concurrency group queues deploys instead of cancelling them.
 - **The collector is the only clock that never stops.** A missed minute is a gap in the history, which `polls` records. Every other job catches up on its next run.
