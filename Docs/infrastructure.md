@@ -54,7 +54,7 @@ flowchart TB
   ZPA -- R2 S3 token --> R2
   ZOH -- CEME /v1 API key --> ZCE
   ZOH -- "HTTP: chargers.json (hourly check) & shards" --> R2
-  ZOH -. HTTP: status.json.gz .-> R2
+  ZOH -. "HTTP: status.json.gz" .-> R2
   GHA -- "HTTP: chargers.json (import :23)" --> R2
   GHA -- HTTP: Parquet & status --> R2
 ```
