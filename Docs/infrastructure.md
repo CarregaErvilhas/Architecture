@@ -74,7 +74,7 @@ flowchart TB
 | `panoramax.ocarroeletrico.com` | Panoramax instance (federated in `api.panoramax.xyz` as `olhoposto`) | Zerops `Panoramax` → `pano` | Zerops webhook on push to `main` |
 | AmpereArchive public host | Current status and history, read-only, one path prefix only | R2 custom domain on the archive bucket | written by the collector |
 | `maptiles.ocarroeletrico.com` | Basemap pmtiles, glyphs, sprites | R2 `basemap` custom domain | `basemap-tiles.yml`, monthly |
-| `proximacentauri.ocarroeletrico.com` | nap-dashboard's volatile JSON, CORS open for `GET`/`HEAD` | R2 `proximacentauri` custom domain | provisioned; no workflow writes to it yet |
+| `proximacentauri.ocarroeletrico.com` | nap-dashboard's volatile JSON, CORS open for `GET`/`HEAD` | R2 `proximacentauri` custom domain | written by nap-dashboard's `refresh.yml` and `hourly.yml` |
 
 The collector has no public route; its `/healthz` is for the Zerops checks.
 
@@ -114,7 +114,7 @@ One account, one main zone on the **Free plan**, plus a second zone for the OMIE
 | `pictures-staging` | R2 | no | Worker | Must be a separate bucket: everything in `pictures` is public. No lifecycle rule: the Worker still reads the staging copies of published photos |
 | `panoramax` | R2 | no | Panoramax `pano` | **No backup** of the original photos today |
 | `basemap` | R2 | yes, custom domain, TLS 1.3 minimum | nap site | Cache rule: 30 days, `current.json` never cached |
-| `proximacentauri` | R2 | yes, custom domain, TLS 1.3 minimum; `r2.dev` off | none yet; meant for nap-dashboard's volatile JSON | Western Europe location hint, no jurisdiction. Bucket CORS allows `GET`/`HEAD` from any origin. Cache rule: origin TTLs, 4xx and 5xx never cached |
+| `proximacentauri` | R2 | yes, custom domain, TLS 1.3 minimum; `r2.dev` off | nap-dashboard `refresh.yml` and `hourly.yml` (write) | Western Europe location hint, no jurisdiction. Bucket CORS allows `GET`/`HEAD` from any origin. Cache rule: origin TTLs, 4xx and 5xx never cached |
 | `olhaoposto` | Worker | yes | everyone | Cron every 6 h; Workers Logs on; Free-plan 10 ms CPU per request |
 | `gh-dispatch` | Worker | no (no route, no `workers.dev`) | starts scheduled workflows in nap-dashboard and OlhaOPosto | One Cron Trigger; Workers Logs on; code in nap-dashboard `workers/dispatch/`, deployed by Workers Builds |
 | D1 `pictures` | D1, EU jurisdiction | via Worker | Worker, GHA import | Free-plan daily write budget shapes the import (writes only what changed) |
@@ -135,8 +135,7 @@ Public repos run Actions minutes for free; AmpereArchive is private and only run
 | Repo | Workflow | When | What it does | Credentials it uses |
 | --- | --- | --- | --- | --- |
 | nap-dashboard | `refresh.yml` | 4×/day + weekly report on Monday | Whole pipeline, guards, uploads the `network` artifact; weekly run commits the reports | Push App (weekly publish), tracker URL secret |
-| nap-dashboard | `network-24h.yml` | hourly | Last 24 h from the archive → artifact | none |
-| nap-dashboard | `site-history.yml` | hourly | Per-socket usage shards → artifact | none |
+| nap-dashboard | `hourly.yml` | hourly | Last 24 h and per-socket usage shards from the archive → artifacts and R2 `proximacentauri` | R2 token scoped to `proximacentauri` (publish job only) |
 | nap-dashboard | `pages.yml` | after each of the above, and on push | Picks the newest trusted artifact, validates, deploys Pages, IndexNow | GitHub OIDC (`id-token: write`, `pages: write`) |
 | nap-dashboard | `basemap-tiles.yml` | monthly | Cuts Portugal from the Protomaps build, uploads over R2's S3 API | R2 token scoped to `basemap` |
 | nap-dashboard | `agents.yml` | after the weekly report | Anomaly agent (a model with a shell) on its own runner; auto-commits `Agents-outputs/*` (only `scripts/anomalias_check.py` stays in the artifact for review) | `OPENCODE_API_KEY`, Push App |
