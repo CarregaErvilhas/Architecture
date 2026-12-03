@@ -27,8 +27,8 @@ flowchart TB
     direction TB
     DNS(["DNS + Proxy + Full Strict TLS"])
     WAF(["WAF custom rules, 6 cache rules,<br/>1 rate-limit rule (/mcp), Access, Turnstile"])
-    WK(["Worker olhaoposto<br/>5 rate-limit bindings + 6h cron"])
-    WD(["Worker gh-dispatch<br/>1 cron trigger, no route"])
+    WK(["Worker olhaoposto<br/>5 rate-limit bindings + cron every 6 h at :00"])
+    WD(["Worker gh-dispatch<br/>cron 0,7,22,23,37,49,52, no route"])
     D1KV[("D1 pictures (EU) + KV olhaoposto-oauth")]
     R2[("R2: ampere-archive, pictures,<br/>pictures-staging, panoramax, basemap,<br/>proximacentauri")]
   end
@@ -36,11 +36,11 @@ flowchart TB
   REPOS -- push to main: Zerops webhook --> ZE
   REPOS -- push to main: Workers Builds --> WK
   REPOS -- push to main: Workers Builds --> WD
-  WD -- workflow_dispatch (GitHub API) --> GHA
+  WD -- "hourly.yml :07<br/>healthz.yml every 15 min<br/>import-stations.yml :23<br/>refresh.yml data 02/08/14/20 :49<br/>weekly report Mon 06:00" --> GHA
   REPOS --> GHA
   GHA -- deploy-pages (OIDC) --> PAGES
-  GHA -- Wrangler D1 API token (hourly) --> D1KV
-  GHA -- R2 S3 token (monthly) --> R2
+  GHA -- "Wrangler D1 API token (hourly :23)" --> D1KV
+  GHA -- "R2 S3 token: chargers.json 4x/day + Mon report,<br/>changes + shards hourly :07, basemap 9th 03:17" --> R2
 
   DNS --> PAGES
   DNS -- AAAA only, proxied + Access Policy --> ZE
@@ -53,11 +53,13 @@ flowchart TB
   ZAA -- R2 S3 token --> R2
   ZPA -- R2 S3 token --> R2
   ZOH -- CEME /v1 API key --> ZCE
-  ZOH -- HTTP: chargers.json & shards --> PAGES
-  ZOH -. HTTP: status.json.gz .-> R2
-  GHA -- HTTP: chargers.json --> PAGES
+  ZOH -- "HTTP: chargers.json (hourly check) & shards" --> R2
+  ZOH -. "HTTP: status.json.gz" .-> R2
+  GHA -- "HTTP: chargers.json (import :23)" --> R2
   GHA -- HTTP: Parquet & status --> R2
 ```
+
+Cron times are UTC. The native `schedule` crons of the dispatched workflows stay only as a late fallback (§5).
 
 ## 2. Public endpoints
 
@@ -65,7 +67,7 @@ flowchart TB
 | --- | --- | --- | --- |
 | `ocarroeletrico.com` | The site for drivers (from Voltaria) | GitHub Pages (OCarroEletrico) | `pages.yml`: push to `main` and every Monday |
 | `voltaria.ocarroeletrico.com` | What Voltaria is, how to use it | GitHub Pages (Voltaria) | `pages.yml`: push to `main` |
-| `postos.ocarroeletrico.com` | NAP dashboard (the old `nap.` host redirects here), `/ohmigo/chargers.json`, `/data/sites/`, `/photos/` (OSM and Commons photos only; olh'o'posto's are linked) | GitHub Pages (nap-dashboard) | `pages.yml`, triggered by the data workflows and by pushes |
+| `postos.ocarroeletrico.com` | NAP dashboard pages and `site/data` (the old `nap.` host redirects here) | GitHub Pages (nap-dashboard) | `pages.yml`, triggered by `refresh.yml` and by pushes |
 | `ceme.ocarroeletrico.com` | CEME simulator and `/v1` API | Zerops `CEME` → `api` | Zerops webhook on push to `main` |
 | OMIE statistics domain (separate zone) | `/omie` page, same `api` service picked by `Host` | Zerops `CEME` → `api` | same |
 | `ohmigo.ocarroeletrico.com` | MCP server at `/mcp`, landing and legal pages | Zerops `ohmigo-mcp` → `mcp` | Zerops webhook on push to `main` |
@@ -74,7 +76,7 @@ flowchart TB
 | `panoramax.ocarroeletrico.com` | Panoramax instance (federated in `api.panoramax.xyz` as `olhoposto`) | Zerops `Panoramax` → `pano` | Zerops webhook on push to `main` |
 | AmpereArchive public host | Current status and history, read-only, one path prefix only | R2 custom domain on the archive bucket | written by the collector |
 | `maptiles.ocarroeletrico.com` | Basemap pmtiles, glyphs, sprites | R2 `basemap` custom domain | `basemap-tiles.yml`, monthly |
-| `proximacentauri.ocarroeletrico.com` | nap-dashboard's volatile JSON, CORS open for `GET`/`HEAD` | R2 `proximacentauri` custom domain | written by nap-dashboard's `refresh.yml` and `hourly.yml` |
+| `proximacentauri.ocarroeletrico.com` | The only public copy of nap-dashboard's network model, 24 h changes and usage shards; CORS open for `GET`/`HEAD` | R2 `proximacentauri` custom domain | written by the `publish_r2` jobs of `refresh.yml` and `hourly.yml` |
 
 The collector has no public route; its `/healthz` is for the Zerops checks.
 
@@ -128,15 +130,16 @@ One account, one main zone on the **Free plan**, plus a second zone for the OMIE
 
 ## 5. GitHub Actions
 
-GitHub delivers this organisation's `schedule` runs hours late and folds the missed ones into one, so the Worker `gh-dispatch` starts the time-sensitive ones with `workflow_dispatch`: `hourly.yml` and olh'o'posto's `import-stations.yml` every hour, `healthz.yml` every 15 minutes the data runs of `refresh.yml` four times a day and its weekly report. The times are in nap-dashboard `workers/dispatch/src/targets.js`. The workflows' own crons stay as a fallback; gate jobs in `hourly.yml` and `refresh.yml` make a late one exit when the work is done.
+GitHub delivers this organisation's `schedule` runs hours late and folds the missed ones into one, so the Worker `gh-dispatch` starts the time-sensitive ones with `workflow_dispatch`: `hourly.yml` and olh'o'posto's `import-stations.yml` every hour, `healthz.yml` every 15 minutes, the data runs of `refresh.yml` four times a day and its weekly report. The times are in nap-dashboard `workers/dispatch/src/targets.js`. The workflows' own crons stay as a fallback; gate jobs in `hourly.yml` and `refresh.yml` make a late one exit when the work is done.
 
 Public repos run Actions minutes for free; AmpereArchive is private and only runs CI. Actions are pinned by SHA everywhere and Dependabot bumps them.
 
 | Repo | Workflow | When | What it does | Credentials it uses |
 | --- | --- | --- | --- | --- |
-| nap-dashboard | `refresh.yml` | 4×/day + weekly report on Monday | Whole pipeline, guards, uploads the `network` artifact; weekly run commits the reports | Push App (weekly publish), tracker URL secret |
+| nap-dashboard | `refresh.yml` | 4×/day + weekly report on Monday | Whole pipeline, guards, uploads the `network` workflow artifact for `pages.yml`, uploads `chargers.json` to R2 `proximacentauri`; weekly run commits the reports | R2 token scoped to `proximacentauri` (`publish_r2` only), Push App (weekly publish), tracker URL secret |
 | nap-dashboard | `hourly.yml` | hourly | Last 24 h and per-socket usage shards from the archive → artifacts and R2 `proximacentauri` | R2 token scoped to `proximacentauri` (publish job only) |
-| nap-dashboard | `pages.yml` | after each of the above, and on push | Picks the newest trusted artifact, validates, deploys Pages, IndexNow | GitHub OIDC (`id-token: write`, `pages: write`) |
+| nap-dashboard | `healthz.yml` | every 15 min | Checks the services nap-dashboard depends on and its R2 files; keeps one issue | `GITHUB_TOKEN` (issues) |
+| nap-dashboard | `pages.yml` | after `refresh.yml`, and on push | Picks the newest trusted `network` artifact, validates, deploys Pages, IndexNow | GitHub OIDC (`id-token: write`, `pages: write`) |
 | nap-dashboard | `basemap-tiles.yml` | monthly | Cuts Portugal from the Protomaps build, uploads over R2's S3 API | R2 token scoped to `basemap` |
 | nap-dashboard | `agents.yml` | after the weekly report | Anomaly agent (a model with a shell) on its own runner; auto-commits `Agents-outputs/*` (only `scripts/anomalias_check.py` stays in the artifact for review) | `OPENCODE_API_KEY`, Push App |
 | nap-dashboard | `pr-checks.yml`, `dco.yml` | PRs | Path rules, syntax, `validate_site`, unit tests; DCO via the shared workflow | none |
@@ -144,7 +147,7 @@ Public repos run Actions minutes for free; AmpereArchive is private and only run
 | ohmigo-mcp | `offers.yml` | weekly | Scrape the price blog → PR | Offers App |
 | CEME-v2 | `ci.yml`, `cla.yml` | push, PRs | `npm test`; CLA via the shared workflow | none |
 | OlhaOPosto | `checks.yml`, `dco.yml` | PRs | Worker tests, Panoramax drift tests; DCO via the shared workflow | none |
-| OlhaOPosto | `import-stations.yml` | hourly | `chargers.json` → D1 | Cloudflare token with D1 edit only |
+| OlhaOPosto | `import-stations.yml` | hourly | R2 `chargers.json` → D1 | Cloudflare token with D1 edit only |
 | Voltaria | `checks.yml`, `dco.yml` | PRs | Skill, knowledge and source checks; DCO via the shared workflow (required check `dco / dco`) | none |
 | Voltaria | `pages.yml`, `release.yml` | push; `vX.Y.Z` tag | Site + IndexNow; skill zips + `plugin` branch | GitHub OIDC (`pages: write`) |
 | OCarroEletrico | `checks.yml`, `dco.yml`, `links.yml` | PRs; weekly | Page checks against the skills; DCO; link check | none |
@@ -153,6 +156,7 @@ Public repos run Actions minutes for free; AmpereArchive is private and only run
 | Brand | `checks.yml`, `dco.yml` | push, PRs | `check.py` + `SHA256SUMS`; DCO via the shared workflow | none |
 | Architecture | `dco.yml` | PRs | DCO via the shared workflow | none |
 | `_OCE` | `update-submodules.yml` | daily (`17 4 * * *`) | Bumps all 9 submodule pointers to `main` HEAD | `OCE_APP` |
+| `_OCE` | `sentinel.yml` | push, PRs, weekly (`17 5 * * 1`) | Cross-repo contract checks | `OCE_APP` (read) |
 | AmpereArchive | `ci.yml` | push, PRs | `npm test` | none |
 
 Three GitHub Apps exist only to push or open PRs in a way that triggers workflows (`PUSH_APP` in nap-dashboard, `OFFERS_APP` in ohmigo-mcp, `OCE_APP` in `_OCE`; a `GITHUB_TOKEN` push does not trigger downstream workflows). Their tokens are minted per job and live one hour. A fourth App signs in the Worker `gh-dispatch`: it has Actions read and write only, so it can't push, and the Worker mints a one-hour token for the repositories of each slot.
@@ -162,7 +166,7 @@ Three GitHub Apps exist only to push or open PRs in a way that triggers workflow
 ```mermaid
 flowchart LR
   subgraph META["Umbrella & Shared Supply Chain"]
-    OCE["_OCE<br/>update-submodules.yml (daily 04:17)<br/>OCE_APP"]
+    OCE["_OCE<br/>update-submodules.yml (daily 04:17)<br/>sentinel.yml (Mon 05:17)<br/>OCE_APP"]
     SHCI["OCarroEletrico Shared CI<br/>dco-check.yml, cla.yml, indexnow.yml<br/>(pinned by SHA)"]
     BR["Brand (vX.Y.Z tags)<br/>SHA256SUMS + check.py"]
     VO["Voltaria (vX.Y.Z tags)<br/>skills/ + knowledge/"]
@@ -203,8 +207,8 @@ flowchart LR
   VO -- Dependabot weekly --> OH
   VO -- Dependabot weekly --> OC
 
-  PAPP -- isolated publish job --> ND
-  OAPP -- PR only (human merge) --> OH
+  PAPP -- "isolated publish job<br/>(report Mon 06:00)" --> ND
+  OAPP -- "PR only, human merge<br/>(Mon 07:00)" --> OH
   OCE -. tracks all 9 main branches .-> REPOS
   OCE -. tracks .-> BR
   OCE -. tracks .-> VO
