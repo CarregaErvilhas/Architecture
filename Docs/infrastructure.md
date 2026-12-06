@@ -75,7 +75,7 @@ Cron times are UTC. The native `schedule` crons of the dispatched workflows stay
 | `pictures.ocarroeletrico.com` | Static photo links | R2 `pictures` custom domain, no Worker | written by the Worker on approval |
 | `panoramax.ocarroeletrico.com` | Panoramax instance (federated in `api.panoramax.xyz` as `olhoposto`) | Zerops `Panoramax` → `pano` | Zerops webhook on push to `main` |
 | AmpereArchive public host | Current status and history, read-only, one path prefix only | R2 custom domain on the archive bucket | written by the collector |
-| `maptiles.ocarroeletrico.com` | Basemap pmtiles, glyphs, sprites | R2 `basemap` custom domain | `basemap-tiles.yml`, monthly |
+| `maptiles.ocarroeletrico.com` | Basemap and power-grid pmtiles, glyphs, sprites | R2 `basemap` custom domain | `basemap-tiles.yml`, monthly |
 | `proximacentauri.ocarroeletrico.com` | The only public copy of nap-dashboard's network model, 24 h changes and usage shards; CORS open for `GET`/`HEAD` | R2 `proximacentauri` custom domain | written by the `publish_r2` jobs of `refresh.yml` and `hourly.yml` |
 
 The collector has no public route; its `/healthz` is for the Zerops checks.
@@ -140,7 +140,7 @@ Public repos run Actions minutes for free; AmpereArchive is private and only run
 | nap-dashboard | `hourly.yml` | hourly | Last 24 h and per-socket usage shards from the archive → artifacts and R2 `proximacentauri` | R2 token scoped to `proximacentauri` (publish job only) |
 | nap-dashboard | `healthz.yml` | every 15 min | Checks the services nap-dashboard depends on and its R2 files; keeps one issue | `GITHUB_TOKEN` (issues) |
 | nap-dashboard | `pages.yml` | after `refresh.yml`, and on push | Picks the newest trusted `network` artifact, validates, deploys Pages, IndexNow | GitHub OIDC (`id-token: write`, `pages: write`) |
-| nap-dashboard | `basemap-tiles.yml` | monthly | Cuts Portugal from the Protomaps build, uploads over R2's S3 API | R2 token scoped to `basemap` |
+| nap-dashboard | `basemap-tiles.yml` | monthly | Cuts Portugal from the Protomaps build; builds the "Rede elétrica" overlay from Geofabrik's Portugal extract (osmium, tippecanoe); uploads both over R2's S3 API | R2 token scoped to `basemap` |
 | nap-dashboard | `agents.yml` | after the weekly report | Anomaly agent (a model with a shell) on its own runner; auto-commits `Agents-outputs/*` (only `scripts/anomalias_check.py` stays in the artifact for review) | `OPENCODE_API_KEY`, Push App |
 | nap-dashboard | `pr-checks.yml`, `dco.yml` | PRs | Path rules, syntax, `validate_site`, unit tests; DCO via the shared workflow | none |
 | ohmigo-mcp | `ci.yml`, `cla.yml`, `evals.yml` | push, PRs | `npm test`; CLA via the shared workflow (`evals.yml` is paused via `if: false` until an API key is provisioned) | none |

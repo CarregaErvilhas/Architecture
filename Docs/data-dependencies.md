@@ -43,7 +43,7 @@ flowchart LR
     SHARDS[/"data/sites/xx.json.gz<br/>256 shards (FNV-1a)"/]
     CHG[/"changes.json"/]
   end
-  TILES[/"R2 basemap<br/>portugal-*.pmtiles + current.json"/]
+  TILES[/"R2 basemap<br/>portugal-*.pmtiles, power-*.pmtiles<br/>+ current.json"/]
 
   subgraph OH["ohmigo-mcp"]
     MCP(["MCP server, Zerops"])
@@ -73,6 +73,7 @@ flowchart LR
   PARQ --> REF
   PARQ --> HR
   PROTO --> BM
+  OSM -- "Geofabrik extract, power=*" --> BM
   BM -- "9th of the month 03:17 (GitHub cron)" --> TILES
 
   GHD -- "data: 02:49, 08:49, 14:49, 20:49<br/>report: Mon 06:00" --> REF
@@ -282,7 +283,7 @@ Every published artifact, who writes it, who reads it, how often, and what stops
 | CEME `PROMOS` network labels | CEME-v2 seed | ohmigo `promos.js` via `offers/networks.json` | per deploy | Runtime only: ohmigo's `/healthz` turns `degraded` when a promotion's label is missing from `networks.json` (`promoNetworksUnknown` with the token). No CI check across the two repos. |
 | Voltaria skills + `knowledge/` | Voltaria | ohmigo (submodule), OCarroEletrico (submodule, `sourceSha`), plugin branch | per release (`vX.Y.Z`) | Semver on Voltaria. Dependabot bumps each consumer's submodule weekly to the newest `vX.Y.Z` tag; untagged commits never reach them. |
 | `offers/custofinal.json` | ohmigo `offers.yml` | ohmigo | weekly | PR reviewed by a person; required `test` check |
-| Basemap `portugal-*.pmtiles` + `current.json`, glyphs, sprites | nap `basemap-tiles.yml` | nap site ("detailed map"), olh'o'posto home page map | monthly | `current.json` pointer, range and CORS check after upload. Both sites read `fonts/` and `sprites/v4/` by path and render with MapLibre GL, pmtiles and `@protomaps/basemaps`: nap pins committed copies by SHA-256, olh'o'posto takes them as npm `devDependencies` bumped by Dependabot. A new tile schema, sprite version or style major has to land in `basemap-tiles.yml` and both sites together. **No check across the repos.** |
+| Basemap `portugal-*.pmtiles` + `current.json`, glyphs, sprites | nap `basemap-tiles.yml` | nap site ("detailed map"), olh'o'posto home page map | monthly | `current.json` pointer, range and CORS check after upload. `current.json` also names the nap site's power-grid overlay (`power`, `power-*.pmtiles`, built by the same workflow from Geofabrik's extract); each job rewrites only its own keys, and olh'o'posto reads only `pmtiles`. Both sites read `fonts/` and `sprites/v4/` by path and render with MapLibre GL, pmtiles and `@protomaps/basemaps`: nap pins committed copies by SHA-256, olh'o'posto takes them as npm `devDependencies` bumped by Dependabot. A new tile schema, sprite version or style major has to land in `basemap-tiles.yml` and both sites together. **No check across the repos.** |
 | D1 `stations`, `evses` | olh'o'posto import | olh'o'posto Worker | hourly (no-op when unchanged) | `generatedAt` skip, 5 % mass-missing brake, never deletes |
 | Group page text and order, mascots, `install.js`, font | `Brand` (`group.json` and files), tagged `vX.Y.Z` | the six sites, as a pinned `brand/` submodule | per Brand release, bumped weekly by Dependabot | `Brand/check.py` + `SHA256SUMS`; each site's CI runs `brand/check.py --against` on the files it serves. |
 
@@ -299,7 +300,7 @@ What runs on its own, on each platform, and what it reads and writes. All times 
 | nap-dashboard | `agents.yml` | after the weekly report (`workflow_run`) | the weekly data | commits `Agents-outputs/` through the Push App |
 | nap-dashboard | `hourly.yml` | `7 * * * *` (also `gh-dispatch`) | archive Parquet, last 24 h and per-site history; own state in Actions cache | `network-24h` and `site-history` artifacts → `changes.json` and shards to R2 `proximacentauri` |
 | nap-dashboard | `healthz.yml` | `7,22,37,52 * * * *` (also `gh-dispatch`) | AmpereArchive's R2 files, ohmigo, CEME, Panoramax, R2 `proximacentauri` | opens, updates or closes one issue |
-| nap-dashboard | `basemap-tiles.yml` | `17 3 9 * *` (9th of each month) | the latest Protomaps planet build | new `portugal-*.pmtiles` + `current.json` in R2 `basemap` |
+| nap-dashboard | `basemap-tiles.yml` | `17 3 9 * *` (9th of each month) | the latest Protomaps planet build; Geofabrik's Portugal extract | new `portugal-*.pmtiles`, `power-*.pmtiles` + `current.json` in R2 `basemap` |
 | nap-dashboard | `pages.yml` | none: dispatched by `refresh.yml`, or push to `site/**`, `brand`, `facts.md`, `errors.md`, `novidades.md`, `pages.yml` | newest trusted `network` artifact | the Pages site and `site/data`; IndexNow on push |
 | OlhaOPosto | `import-stations.yml` | `23 * * * *` (also `gh-dispatch`) | R2 `chargers.json` | D1 (only changed rows; no-op when `generatedAt` is unchanged) |
 | ohmigo-mcp | `offers.yml` | `0 7 * * 1` | the community price blog | a PR changing `offers/custofinal.json` (a person merges) |
