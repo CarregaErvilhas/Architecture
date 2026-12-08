@@ -63,7 +63,8 @@ The outline test is a point-in-polygon in the standard library, as `osm_places.p
 - **Name.** The area's own `name` is the mappers' code shorthand (`GDL-00008/27/28/…`), so it isn't shown. In order, the shown name is:
   1. the name of the place it is in, from the place kinds below, even when that place is not a hub;
   2. the NAP name its sites share;
-  3. the operator and the NAP address.
+  3. the OpenStreetMap `name` of its sites, when the ones that have a name agree;
+  4. the operator and the NAP address.
 - **Id:** `EST-w1355046979` is Auchan Cascais (`way/1355046979`), 15 Helexia sites.
 
 ## Hubs
