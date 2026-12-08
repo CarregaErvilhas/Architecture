@@ -135,7 +135,7 @@ flowchart LR
   end
 
   subgraph VO["Voltaria"]
-    SK[/"skills/*/SKILL.md"/]
+    SK[/"skills/*/*/SKILL.md"/]
     KN[/"knowledge/incentives.json"/]
     REL(["release.yml on vX.Y.Z"])
     VSITE(["pages.yml"])
@@ -194,6 +194,8 @@ What to read from it:
 
 - **CEME-v2 owns energy-price math** (TAR, OMIE, time zones, VAT). ohmigo calls `/v1/simulate`, `/v1/tariffs` and `/v1/promos` and never recomputes.
 - **Voltaria and Brand are consumed as pinned submodules.** Dependabot bumps each consumer weekly to the newest `vX.Y.Z` tag (not the tip of `main`), so an untagged commit never reaches consumers.
+- **A Voltaria skill is found by name, never by path.** The area folder is only where it lives, so moving a skill to another area breaks nobody. Renaming a skill is a major.
+- **Each site lists the Voltaria skills it publishes**, in its own repo (`GROUPS` in OCarroEletrico `scripts/oce.py`). Voltaria carries no per-site flags. A skill a site hasn't decided on is a warning there, not a failure, and a new site follows the same pattern.
 - **One implicit contract crosses repos with no check**: a CEME promotion's `network` label (CEME-v2 `PROMOS`) must exist in ohmigo's `offers/networks.json`, or it silently matches nothing.
 
 ## 3. Photos
@@ -355,7 +357,7 @@ These are already followed in the code. Breaking one is how the projects drifted
 - Energy-price math lives only in **CEME-v2**.
 - What is true about a charger (power, fees, regime, position, OSM overrides) lives only in **nap-dashboard** (`ohmigo_dataset.py`, `osm_tags.py`, `opc_tariffs.py`, `price_kinds.py`).
 - Status history lives only in **AmpereArchive**.
-- Rule and incentive text lives only in **Voltaria**; the site and ohmigo never edit it.
+- Rule and incentive text and vehicle specifications (`knowledge/vehicles/`) live only in **Voltaria**; the site and ohmigo never edit it.
 - Photo data is written only by **olh'o'posto**.
 - ohmigo is stateless: no database, no user data.
 
