@@ -311,7 +311,7 @@ What runs on its own, on each platform, and what it reads and writes. All times 
 | `_OCE` | `update-submodules.yml` | `17 4 * * *` | `main` HEAD of all 9 submodules | moves submodule pointers and pushes `_OCE` `main` via `OCE_APP` |
 | `_OCE` | `sentinel.yml` | `17 5 * * 1` (and on push, PRs) | `main` of the submodules | a failed run when a cross-repo contract breaks |
 
-Voltaria has no cron: its site deploys on push, and a `vX.Y.Z` tag builds the release and the `plugin` branch.
+Voltaria moves no data on a schedule: its site deploys on push, and a `vX.Y.Z` tag builds the release and the `plugin` branch. Its only cron is the weekly link check (`links.yml`), which writes nothing.
 
 ### Zerops
 
@@ -347,7 +347,7 @@ R2 lifecycle and retention: `ampere-archive` expires `raw/` after 7 days and has
 - **The day's data arrives four times.** The Overpass dump changes at 00:49 and 12:49. `refresh.yml` runs two hours after each of those, and at the two points between. Each run uploads `chargers.json` to R2 and dispatches `pages.yml`. The olh'o'posto import (`:23`) and ohmigo's hourly check pick up the new model within the next hour.
 - **Every hour**, in order: `:07` nap `hourly.yml`, `:17` Panoramax `db refresh`, `:23` olh'o'posto import. `hourly.yml` writes straight to R2 and does not touch Pages; each of its two products goes out on its own, so a fresh `changes.json` doesn't mean fresh shards. A gate job skips a run when both are recent enough.
 - **Every Monday**: `05:17` ocarroeletrico.com rebuild and `_OCE` sentinel, `06:00` nap weekly report (then the agent), `06:41` link check, `07:00` offers scrape.
-- **Shared writers are few and known.** D1 has two scheduled writers, the hourly import and the Worker's 6-hour cron, and both run station merges through the same `src/merge.ts`. Users write it too, through the Worker. Panoramax's Postgres has two writers: the API and the picture worker. nap's Pages site has one writer, `pages.yml`, whose `pages` concurrency group queues deploys instead of cancelling them.
+- **Shared writers are few and known.** D1 has two scheduled writers, the hourly import and the Worker's 6-hour cron, and both run station merges through the same `src/merge.ts`. Users write it too, through the Worker. Panoramax's Postgres has three writers: the API, the picture worker and the hourly `db refresh`, which rewrites the low-zoom grid table. nap's Pages site has one writer, `pages.yml`, whose `pages` concurrency group queues deploys instead of cancelling them.
 - **The collector is the only clock that never stops.** A missed minute is a gap in the history, which `polls` records. Every other job catches up on its next run.
 
 ## 6. Ownership rules that keep this working

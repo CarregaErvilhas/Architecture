@@ -1,6 +1,6 @@
 # Infrastructure
 
-What runs where, how code gets there, and which credentials each path needs. Three platforms do all the work: **GitHub** (code, Actions, Pages), **Zerops** (the four long-running services) and **Cloudflare** (DNS and proxy for everything, plus storage, the olh'o'posto Worker and edge rules).
+What runs where, how code gets there, and which credentials each path needs. Three platforms do all the work: **GitHub** (code, Actions, Pages), **Zerops** (six long-running services in four projects) and **Cloudflare** (DNS and proxy for everything, plus storage, the olh'o'posto Worker and edge rules).
 
 No IDs, IPs or account names live here on purpose. Look them up in the Zerops and Cloudflare consoles, `zcli project list`, or the `cf` CLI.
 
