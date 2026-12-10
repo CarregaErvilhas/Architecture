@@ -61,7 +61,7 @@ At this point `dnsCheckStatus` is `PENDING` and `sslStatus` is `WAITING_FOR_DNS`
 
 Then set the [Access Policy](#access-policy) and [verify](#verify).
 
-The zone settings Zerops needs are in [cloudflare-zone.md](cloudflare-zone.md#tls-and-https). If the certificate isn't issued because Cloudflare forces HTTPS on the HTTP-01 challenge, add a Cloudflare Configuration Rule that turns off *Automatic HTTPS Rewrites* on `/.well-known/acme-challenge/`.
+The zone settings Zerops needs are in [cloudflare-zone.md](cloudflare-zone.md#tls-and-https). If the certificate isn't issued because Cloudflare redirects the HTTP-01 challenge to HTTPS, first confirm it in the Zerops certificate error. *Always Use HTTPS* is zone-wide and Configuration Rules can't turn it off for one path (*Automatic HTTPS Rewrites* only rewrites links in pages, it redirects nothing). The way out Cloudflare documents is to turn *Always Use HTTPS* off and add a Single Redirect to HTTPS for every request except `/.well-known/acme-challenge/*`. That touches every project in the zone, so check [cloudflare-zone.md](cloudflare-zone.md) first.
 
 ## Access Policy
 
