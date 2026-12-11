@@ -61,7 +61,7 @@ The outline test is a point-in-polygon in the standard library, as `osm_places.p
 **Rules:**
 
 - **It groups only with two or more NAP sites.** An area around a single site is just that site's element.
-- **A site in two areas** (overlapping areas) stays in the one that has it in its `ref`, else the smaller one.
+- **A site in two areas** (overlapping areas) stays in the one that has it in its `ref`, else the smaller one; when both list it, the smaller one.
 - **Sites under construction** (OpenStreetMap only, ids `OSM-…`) are listed in the area they fall in, but don't count toward the two.
 - **Name.** The area's own `name` is the mappers' code shorthand (`GDL-00008/27/28/…`), so it isn't shown. In order, the shown name is:
   1. the name of the place that holds the area's centre, from the place kinds below;
@@ -116,7 +116,7 @@ Everything else is fixed on OpenStreetMap.
 | Case | What to do |
 | --- | --- |
 | A station area misses a site, or lists one that is elsewhere | Fix the area's `ref` or its outline |
-| A station area takes the wrong place's name | Fix the place's outline, or map the smaller place it is in |
+| A station area takes the wrong place's name | Fix the place's outline if it is wrong; when the place is right and another name fits better (a supermarket inside a mall), use a name override in the manual file |
 | A site that should not be in a station area | Fix the site's position on OpenStreetMap, or exclude it in the manual file |
 
 ## When a location changes
