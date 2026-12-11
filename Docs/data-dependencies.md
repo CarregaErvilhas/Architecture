@@ -223,7 +223,7 @@ flowchart LR
   subgraph ND["nap-dashboard"]
     PH(["charger_photos.py<br/>in refresh.yml"])
   end
-  MODEL[/"R2 chargers.json: photo links,<br/>planned, stationAreas, hubs"/]
+  MODEL[/"R2 chargers.json: photo links,<br/>planned, stationAreas"/]
   GHD(["Worker gh-dispatch"])
   NAPSITE(["postos site, in the browser"])
   OHMCP(["ohmigo-mcp & AI assistants"])
