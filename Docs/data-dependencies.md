@@ -39,7 +39,7 @@ flowchart LR
   GHD(["Worker gh-dispatch"])
   SDATA[/"Pages: site/data/*.json"/]
   subgraph R2P["R2 proximacentauri: the only public copy"]
-    MODEL[/"chargers.json<br/>the network model (schema 1)"/]
+    MODEL[/"chargers.json<br/>the network model (schema 2)"/]
     SHARDS[/"data/sites/xx.json.gz<br/>256 shards (FNV-1a)"/]
     CHG[/"changes.json"/]
   end
@@ -223,7 +223,7 @@ flowchart LR
   subgraph ND["nap-dashboard"]
     PH(["charger_photos.py<br/>in refresh.yml"])
   end
-  MODEL[/"R2 chargers.json: photo links,<br/>planned, stationAreas, hubs"/]
+  MODEL[/"R2 chargers.json: photo links,<br/>planned, stationAreas"/]
   GHD(["Worker gh-dispatch"])
   NAPSITE(["postos site, in the browser"])
   OHMCP(["ohmigo-mcp & AI assistants"])
