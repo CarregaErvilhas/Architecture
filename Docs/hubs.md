@@ -86,7 +86,7 @@ The outline test is a point-in-polygon in the standard library, as `osm_places.p
 | 10 | `amenity=parking` | car park |
 | 11 | `tourism=hotel` | hotel |
 
-The list matches nap-dashboard's `osm_places.py` `KINDS`. The place outlines come from Geofabrik. Without them, or without the Overpass dump, the model leaves the `stationAreas` key out for that run rather than publish station areas without their names. An absent key means "no new information": readers keep the locations they had, and nothing is dissolved. Only a model that has the key and lacks a location dissolves it.
+The list matches nap-dashboard's `osm_places.py` `KINDS`. The place outlines come from Geofabrik. Without them, or without the Overpass dump, the model leaves the `stationAreas` key out for that run rather than publish station areas without their names. An absent `stationAreas` key means "no new information": readers keep the locations they had, and nothing is dissolved. Only a model that has `stationAreas` and lacks a location dissolves it. This rule is for station areas only: schema 2 without `hubs` instead asks readers to drop any hubs they kept (see [When a location changes](#when-a-location-changes)).
 
 ## Examples, checked against OpenStreetMap
 
