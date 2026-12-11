@@ -30,7 +30,7 @@ There used to be a level above: the **hub** (`HUB-w…`, `HUB-r…`), an OpenStr
 
 What a hub did well, the place's name, the station area keeps: a station area inside a named place takes its name (below), so a search for a shopping centre still finds each of its station areas.
 
-The model no longer publishes `hubs` nor a per-site `hub`. OlhaOPosto keeps the hubs it had as dissolved locations (see [When a location changes](#when-a-location-changes)).
+The model no longer publishes `hubs` nor a per-site `hub` (its `schema` 2). OlhaOPosto keeps the hubs it had as dissolved locations (see [When a location changes](#when-a-location-changes)).
 
 ## Who does what
 
@@ -129,7 +129,7 @@ This is the contract for every reader of the model.
   - its static link keeps serving its last main photo, because a link never changes;
   - its page says which locations replaced it;
   - its photos go to moderation, to be moved.
-- **The old hubs** left the model this way, all at once: OlhaOPosto takes a model with `stationAreas` and no `hubs` key as "there are no hubs" and dissolves them. Their `HUB-…` static links and pages stay.
+- **The old hubs** left the model this way, all at once, with the model's `schema` 2 (schema 1 without `hubs`): a reader of schema 2 drops any hubs it kept, and OlhaOPosto dissolves them. Their `HUB-…` static links and pages stay.
 - **The same area redrawn on OpenStreetMap,** with a new id and the same sites: a moderator confirms an alias, and the old id answers `301`.
 
 ## OpenStreetMap: what we read and write
