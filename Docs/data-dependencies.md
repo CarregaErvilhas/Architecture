@@ -39,7 +39,7 @@ flowchart LR
   GHD(["Worker gh-dispatch"])
   SDATA[/"Pages: site/data/*.json"/]
   subgraph R2P["R2 proximacentauri: the only public copy"]
-    MODEL[/"chargers.json<br/>the network model (schema 1)"/]
+    MODEL[/"chargers.json<br/>the network model (schema 2)"/]
     SHARDS[/"data/sites/xx.json.gz<br/>256 shards (FNV-1a)"/]
     CHG[/"changes.json"/]
   end
