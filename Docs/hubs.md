@@ -86,7 +86,7 @@ The outline test is a point-in-polygon in the standard library, as `osm_places.p
 | 10 | `amenity=parking` | car park |
 | 11 | `tourism=hotel` | hotel |
 
-The list matches nap-dashboard's `osm_places.py` `KINDS`. The place outlines come from Geofabrik; without them the model leaves the station areas out for that run rather than publish them without their names.
+The list matches nap-dashboard's `osm_places.py` `KINDS`. The place outlines come from Geofabrik. Without them, or without the Overpass dump, the model leaves the `stationAreas` key out for that run rather than publish station areas without their names. An absent key means "no new information": readers keep the locations they had, and nothing is dissolved. Only a model that has the key and lacks a location dissolves it.
 
 ## Examples, checked against OpenStreetMap
 
@@ -125,7 +125,7 @@ This is the contract for every reader of the model.
 
 - **The area that remains keeps its id**, and new areas get new ids.
 - **Sites never change** because of a location. They keep their ids, pages, photos and static links; only their `stationArea` field changes.
-- **A location that leaves the model** (area deleted, or fewer than two sites) is never deleted by a reader. OlhaOPosto marks it dissolved:
+- **A location that leaves the model** (area deleted, or fewer than two sites, in a model that has `stationAreas`) is never deleted by a reader. OlhaOPosto marks it dissolved:
   - its static link keeps serving its last main photo, because a link never changes;
   - its page says which locations replaced it;
   - its photos go to moderation, to be moved.
