@@ -113,11 +113,11 @@ One account, one main zone on the **Free plan**, plus a second zone for the OMIE
 | --- | --- | --- | --- | --- |
 | archive bucket | R2 | public read under one prefix only, via custom domain and a WAF rule; the rest is private | collector (write), nap, ohmigo, browsers (read) | Lifecycle expires `raw/` after 7 days; Bucket Lock on `v1/country=`. No second copy (see §7) |
 | `pictures` | R2 | yes, custom domain, TLS 1.3 minimum | olh'o'posto Worker (write) | Cache rule: 30 days at the edge, 4xx never cached; Worker purges on change |
-| `pictures-staging` | R2 | no | Worker | Must be a separate bucket: everything in `pictures` is public. No lifecycle rule: the Worker still reads the staging copies of published photos |
+| `pictures-staging` | R2 | no | Worker | Must be a separate bucket: everything in `pictures` is public. Also holds pre-built `photos.json` and `sitemap.xml` snapshots under `_internal/`. No lifecycle rule: the Worker still reads the staging copies of published photos |
 | `panoramax` | R2 | no | Panoramax `pano` | **No backup** of the original photos today |
 | `basemap` | R2 | yes, custom domain, TLS 1.3 minimum | nap site, olh'o'posto home page | Cache rule: 30 days, `current.json` never cached |
 | `proximacentauri` | R2 | yes, custom domain, TLS 1.3 minimum; `r2.dev` off | nap-dashboard `refresh.yml` and `hourly.yml` (write) | Western Europe location hint, no jurisdiction. Bucket CORS allows `GET`/`HEAD` from any origin. Cache rule: origin TTLs, 4xx and 5xx never cached |
-| `olhaoposto` | Worker | yes | everyone | Crons every 6 h and hourly (map sites file); Workers Logs on; Free-plan 10 ms CPU per request |
+| `olhaoposto` | Worker | yes | everyone | Crons every 6 h and hourly (map sites file and exports); Workers Logs on; Free-plan 10 ms CPU per request |
 | `gh-dispatch` | Worker | no (no route, no `workers.dev`) | starts scheduled workflows in nap-dashboard and OlhaOPosto | One Cron Trigger; Workers Logs on; code in nap-dashboard `workers/dispatch/`, deployed by Workers Builds |
 | D1 `pictures` | D1, EU jurisdiction | via Worker | Worker, GHA import | Free-plan daily write budget shapes the import (writes only what changed) |
 | `olhaoposto-oauth` | KV | via Worker | MCP OAuth grants | ID looked up by title at deploy, not committed |
