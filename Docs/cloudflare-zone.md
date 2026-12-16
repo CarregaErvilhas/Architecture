@@ -39,10 +39,99 @@ Anything else that needs a limit does it in its own code (for a Worker, the rate
 | --- | --- | --- | --- |
 | AmpereArchive's public host | Blocks every path outside the one public prefix. An R2 custom domain exposes the whole bucket | Private state and raw data become public | `Docs/deploy.md` in AmpereArchive (private repo) |
 | Panoramax reports (`panoramax.*`) | Blocks `POST` on the reports API unless the request carries the header the olh'o'posto Worker sends | Anyone can hide any photo with a script | [OlhaOPosto `Docs/cloudflare.md`](https://github.com/CarregaErvilhas/OlhaOPosto/blob/main/Docs/cloudflare.md), *Pedidos de remoção* |
+| Data endpoints (`proximacentauri.*`, AmpereArchive's public host, `ohmigo.*/dados*`) *(planned — do not enable until activation checklist below is complete)* | Blocks automation/CLI User-Agents and challenges datacenter ASNs lacking `Sec-Fetch-Site: same-site`, except internal jobs carrying `X-OCE-Internal` | Commercial scrapers pull full datasets and history dumps directly | This document (*Data protection: CORS, WAF and AI Bots*) |
 
 After any change to the zone, run the owner's checks.
 
 DDoS protection is in front of everything proxied.
+
+## Data protection: CORS, WAF and AI Bots *(planned activation)*
+
+Public data endpoints (`proximacentauri.ocarroeletrico.com`, AmpereArchive's public host, and `ohmigo.ocarroeletrico.com/dados*`) remain free and unauthenticated for drivers and community browsers, while blocking automated commercial scraping. None of the blocking rules below are live until the activation checklist at the end of this section is complete.
+
+### 1. R2 CORS on `proximacentauri.ocarroeletrico.com`
+
+Restrict the `proximacentauri` R2 bucket CORS policy from `*` to first-party origins only (`GET`, `HEAD`):
+
+- Allowed origins: `https://ocarroeletrico.com` and `https://*.ocarroeletrico.com`
+- Allowed methods: `GET`, `HEAD`
+- Allowed headers: `Accept-Encoding`, `If-None-Match`
+
+Browser consumers (`postos.ocarroeletrico.com`) send `Origin: https://postos.ocarroeletrico.com` and continue working; third-party web apps can no longer read the bucket cross-origin.
+
+### 2. WAF Custom Rule for data endpoints
+
+**Targets:** `proximacentauri.ocarroeletrico.com`, `<ampere-archive-host>` (AmpereArchive's public host), and `ohmigo.ocarroeletrico.com` paths matching `/dados*`.
+
+**Internal bypass (`X-OCE-Internal`):** internal clients send `X-OCE-Internal: <oce-internal-secret>` when the `OCE_INTERNAL_SECRET` environment variable is set (strictly scoped to HTTPS requests to our own internal hosts, never to third-party domains):
+
+- `nap-dashboard` GitHub Actions (`healthz.yml`, `hourly.yml`, `refresh.yml`)
+- `OlhaOPosto` GitHub Actions (`import-stations.yml`)
+- `ohmigo` Zerops container (`src/data.js`, `src/live.js`, `src/usage.js`)
+
+**Rule A — Block automation/CLI User-Agents** (Action: *Block*):
+
+```text
+(
+  http.host in {"proximacentauri.ocarroeletrico.com" "<ampere-archive-host>"}
+  or (http.host eq "ohmigo.ocarroeletrico.com" and starts_with(http.request.uri.path, "/dados"))
+)
+and not (any(http.request.headers["x-oce-internal"][*] eq "<oce-internal-secret>"))
+and (
+  lower(http.user_agent) contains "curl"
+  or lower(http.user_agent) contains "python-requests"
+  or lower(http.user_agent) contains "python-urllib"
+  or lower(http.user_agent) contains "httpx"
+  or lower(http.user_agent) contains "aiohttp"
+  or lower(http.user_agent) contains "node"
+  or lower(http.user_agent) contains "undici"
+  or lower(http.user_agent) contains "axios"
+  or lower(http.user_agent) contains "go-http-client"
+  or lower(http.user_agent) contains "scrapy"
+  or lower(http.user_agent) contains "wget"
+  or lower(http.user_agent) contains "httpie"
+  or lower(http.user_agent) contains "libwww-perl"
+  or http.user_agent eq ""
+)
+```
+
+**Rule B — Challenge datacenter ASNs without `Sec-Fetch-Site: same-site`** (Action: *Managed Challenge*):
+
+```text
+(
+  http.host in {"proximacentauri.ocarroeletrico.com" "<ampere-archive-host>"}
+  or (http.host eq "ohmigo.ocarroeletrico.com" and starts_with(http.request.uri.path, "/dados"))
+)
+and not (any(http.request.headers["x-oce-internal"][*] eq "<oce-internal-secret>"))
+and not (any(http.request.headers["sec-fetch-site"][*] eq "same-site"))
+and (ip.geoip.asnum in {<datacenter-asns>})
+```
+
+Maintain `<datacenter-asns>` in the Cloudflare dashboard (major cloud/hosting ASNs); never commit real secret values or live rule IDs here.
+
+### 3. AI Scrapers & Crawlers
+
+In *Security → Bots* for the zone:
+
+- Enable **Block AI Scrapers and Crawlers** to stop bulk training and scraping crawlers.
+- Keep interactive assistant user-agents (`ChatGPT-User`, `Claude-User`) allowed so user-initiated lookups and `/mcp` remain unaffected.
+
+### 4. Safe activation order
+
+Follow this exact sequence so production pipelines keep running with zero downtime:
+
+1. **Merge client PRs:** merge the `X-OCE-Internal` changes in `nap-dashboard`, `OlhaOPosto`, and `ohmigo-mcp` (safe no-op while `OCE_INTERNAL_SECRET` is unset).
+2. **Configure `OCE_INTERNAL_SECRET`:** generate a high-entropy shared secret and set `OCE_INTERNAL_SECRET` in:
+   - GitHub Actions repository secrets for `nap-dashboard` and `OlhaOPosto`;
+   - Zerops runtime environment variables for `ohmigo`, then restart/redeploy `ohmigo`.
+3. **Verify internal pipelines before blocking:**
+   - Run `nap-dashboard` `healthz.yml`, `hourly.yml`, and `refresh.yml` and confirm all checks pass;
+   - Verify `ohmigo` `/healthz` reports `status: "ok"` after a dataset and live-archive refresh;
+   - Run `OlhaOPosto` `import-stations.yml` and confirm it succeeds.
+4. **Activate Cloudflare protections:**
+   - Restrict `proximacentauri` R2 bucket CORS to `https://ocarroeletrico.com` and `https://*.ocarroeletrico.com`, then verify `postos.ocarroeletrico.com` in a browser and re-run `hourly.yml` / `refresh.yml` CDN checks;
+   - Enable WAF Custom Rules A and B in *Security → WAF* and immediately re-verify `healthz.yml`, `ohmigo` refresh, and `import-stations.yml`;
+   - Enable **Block AI Scrapers and Crawlers** and verify `/mcp` and interactive assistant agents (`ChatGPT-User`, `Claude-User`) still work.
 
 ## Cache rules
 
