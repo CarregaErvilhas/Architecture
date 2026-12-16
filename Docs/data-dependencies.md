@@ -80,6 +80,7 @@ flowchart LR
   GHD -- "every hour :07" --> HR
   GHD -- "every 15 min (:07 :22 :37 :52)" --> HZ
   GHD -- "every hour :23" --> IMP
+  REF -- "job oop, when the model changed" --> IMP
   R2P -. freshness check .-> HZ
 
   REF -- nap-static artifact (weekly) --> AG
@@ -223,7 +224,7 @@ flowchart LR
   subgraph ND["nap-dashboard"]
     PH(["charger_photos.py<br/>in refresh.yml"])
   end
-  MODEL[/"R2 chargers.json: photo links,<br/>planned, stationAreas"/]
+  MODEL[/"R2 chargers.json: photo links,<br/>planned, toConfirm, stationAreas"/]
   GHD(["Worker gh-dispatch"])
   NAPSITE(["postos site, in the browser"])
   OHMCP(["ohmigo-mcp & AI assistants"])
@@ -286,7 +287,7 @@ Every published artifact, who writes it, who reads it, how often, and what stops
 | Voltaria skills + `knowledge/` | Voltaria | ohmigo (submodule), OCarroEletrico (submodule, `sourceSha`), plugin branch | per release (`vX.Y.Z`) | Semver on Voltaria. Dependabot bumps each consumer's submodule weekly to the newest `vX.Y.Z` tag; untagged commits never reach them. |
 | `offers/custofinal.json` | ohmigo `offers.yml` | ohmigo | weekly | PR reviewed by a person; required `test` check |
 | Basemap `portugal-*.pmtiles` + `current.json`, glyphs, sprites | nap `basemap-tiles.yml` | nap site ("detailed map"), olh'o'posto home page map | monthly | `current.json` pointer, range and CORS check after upload. `current.json` also names the nap site's power-grid overlay (`power`, `power-*.pmtiles`, built by the same workflow from Geofabrik's extract); each job rewrites only its own keys, and olh'o'posto reads only `pmtiles`. Both sites read `fonts/` and `sprites/v4/` by path and render with MapLibre GL, pmtiles and `@protomaps/basemaps`: nap pins committed copies by SHA-256, olh'o'posto takes them as npm `devDependencies` bumped by Dependabot. A new tile schema, sprite version or style major has to land in `basemap-tiles.yml` and both sites together. **No check across the repos.** |
-| D1 `stations`, `evses` | olh'o'posto import | olh'o'posto Worker | hourly (no-op when unchanged) | `generatedAt` skip, 5 % mass-missing brake, never deletes |
+| D1 `stations`, `evses` | olh'o'posto import (also the sites to confirm, from the model's `toConfirm`) | olh'o'posto Worker | hourly (no-op when unchanged), and right after a `refresh.yml` that changed the model | `generatedAt` skip, mass-missing brakes for the stations and, apart, for the sites to confirm (limits in olh'o'posto `worker/scripts/lib/stations.ts` and `lib/construction.ts`), never deletes. An absent `toConfirm` keeps the last list |
 | Group page text and order, mascots, `install.js`, font | `Brand` (`group.json` and files), tagged `vX.Y.Z` | the six sites, as a pinned `brand/` submodule | per Brand release, bumped weekly by Dependabot | `Brand/check.py` + `SHA256SUMS`; each site's CI runs `brand/check.py --against` on the files it serves. |
 
 ## 5. Schedules: every cron and timer that moves data
