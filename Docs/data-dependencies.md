@@ -15,7 +15,7 @@ flowchart LR
     NAPI[("NAP static feed<br/>~190 MB XML, ~daily")]
     MOBID[("MOBI.Data tariffs + stations JSON")]
     DGEG[("DGEG operator registry pages")]
-    OSM[("OSM: Overpass dump, umap layers,<br/>Geofabrik extract")]
+    OSM[("OSM: minutely replication diffs,<br/>Geofabrik extract, umap layers,<br/>Overpass dump (fallback)")]
     CAOP[("CAOP municipality polygons")]
     CAT[("Community charger-model catalogue")]
     TRK[("Operator error tracker xlsx<br/>weekly, never republished")]
@@ -33,10 +33,12 @@ flowchart LR
     AG(["agents.yml<br/>after weekly report"])
     HR(["hourly.yml"])
     HZ(["healthz.yml"])
+    OW(["osm-watch.yml"])
     BM(["basemap-tiles.yml"])
     PG(["pages.yml<br/>the only Pages publisher"])
   end
   GHD(["Worker gh-dispatch"])
+  OSMCOPY[/"R2 entropy-of-the-map (private)<br/>own copy of the PT OSM"/]
   SDATA[/"Pages: site/data/*.json"/]
   subgraph R2P["R2 proximacentauri: the only public copy"]
     MODEL[/"chargers.json<br/>the network model (schema 2)"/]
@@ -67,6 +69,10 @@ flowchart LR
   MOBID --> REF
   DGEG --> REF
   OSM --> REF
+  OSM -- "replication diffs" --> OW
+  OW --> OSMCOPY
+  OSMCOPY -- "osm job" --> REF
+  OW -- "PT OSM changed: osm_only build" --> REF
   CAOP --> REF
   CAT --> REF
   TRK -. weekly report only .-> REF
@@ -78,6 +84,7 @@ flowchart LR
 
   GHD -- "data: 02:49, 08:49, 14:49, 20:49<br/>report: Mon 06:00" --> REF
   GHD -- "every hour :07" --> HR
+  GHD -- "every 15 min" --> OW
   GHD -- "every 15 min (:07 :22 :37 :52)" --> HZ
   GHD -- "every hour :23" --> IMP
   REF -- "job oop, when the model changed" --> IMP
@@ -298,8 +305,9 @@ What runs on its own, on each platform, and what it reads and writes. All times 
 
 | Repo | Workflow | Cron | Reads | Writes / triggers |
 | --- | --- | --- | --- | --- |
-| nap-dashboard | `refresh.yml` "Network data" | `49 2,8,14,20 * * *` (also `gh-dispatch`) | NAP static (+ status unless `archive`), MOBI.Data, DGEG, Overpass dump, umap, Geofabrik (first run of the UTC day), CAOP, model catalogue, archive Parquet, olh'o'posto photos API | `network` artifact → dispatches `pages.yml`; `chargers.json` → R2 `proximacentauri` |
+| nap-dashboard | `refresh.yml` "Network data" | `49 2,8,14,20 * * *` (also `gh-dispatch`) | NAP static (+ status unless `archive`), MOBI.Data, DGEG, own PT OSM copy (R2 `entropy-of-the-map`; Overpass dump as fallback), umap, Geofabrik (first run of the UTC day), CAOP, model catalogue, archive Parquet, olh'o'posto photos API | `network` artifact → dispatches `pages.yml`; `chargers.json` → R2 `proximacentauri` |
 | nap-dashboard | `refresh.yml` "Weekly report" | `0 6 * * 1` (also `gh-dispatch`) | the same, plus the operator error tracker | `chargers.json` → R2; commits `facts.md`, `errors.md`, `novidades.md`, `network-census.json`, `site/` → `pages.yml`; completion triggers `agents.yml` |
+| nap-dashboard | `osm-watch.yml` | `*/15 * * * *` (also `gh-dispatch`) | OSM minutely replication diffs; Geofabrik's Portugal extract to bootstrap; its own state in R2 `entropy-of-the-map` | state and export → R2 `entropy-of-the-map`; dispatches `refresh.yml` with `osm_only=true` when the PT OSM changed (at most about one build an hour) |
 | nap-dashboard | `agents.yml` | after the weekly report (`workflow_run`) | the weekly data | commits `Agents-outputs/` through the Push App |
 | nap-dashboard | `hourly.yml` | `7 * * * *` (also `gh-dispatch`) | archive Parquet, last 24 h and per-site history; own state in Actions cache | `network-24h` and `site-history` artifacts → `changes.json` and shards to R2 `proximacentauri` |
 | nap-dashboard | `healthz.yml` | `7,22,37,52 * * * *` (also `gh-dispatch`) | AmpereArchive's R2 files, ohmigo, CEME, Panoramax, R2 `proximacentauri` | opens, updates or closes one issue |
@@ -338,14 +346,14 @@ Zerops has one real crontab entry. The rest of the scheduled work runs as timers
 | --- | --- | --- |
 | Worker `olhaoposto` cron trigger | `0 */6 * * *` | In order, sharing one subrequest budget: retries photo hides that failed halfway and follows Panoramax auto-hide reports (`takedown.ts`); a batch of pseudonym credit rewrites (`credit.ts`); what the merges of stations under construction left (`construction.ts`); relocates published photos whose gallery changed, only when `relocate_pending` is set (`relocate.ts`); syncs Panoramax tags after photo moves (`move.ts`); drains queued CDN cache purges (`publish.ts`); purges soft-deleted comments (`comments.ts`); sweeps private staging copies of rejected photos left behind by R2 failures (`photos.ts`); purges expired OAuth grants from KV (`oauth.ts`) |
 | Worker `olhaoposto` cron trigger | `17 * * * *` | Runs `refreshSites` and `refreshExports`: reads a cheap fingerprint from D1 (last import, station and manual-station edits, published-photo counter, published or lost main photos, hidden photos) and rebuilds the map's sites file (with homepage stats in R2 `customMetadata`) in R2 `pictures` only when it changed or is missing, plus once a day (`sites.ts`); rebuilds pre-computed `/api/v1/photos.json` on generation change and daily `/sitemap.xml` in R2 `pictures-staging` (`exports.ts`) |
-| Worker `gh-dispatch` cron trigger | `0,7,22,23,37,49,52 * * * *` | Starts with `workflow_dispatch`: `hourly.yml` (`:07`), `healthz.yml` (`:07`, `:22`, `:37`, `:52`), olh'o'posto `import-stations.yml` (`:23`), the `refresh.yml` data runs (`:49` at 02, 08, 14 and 20) and its weekly report (Monday `06:00`). The table is in nap-dashboard `workers/dispatch/src/targets.js` |
+| Worker `gh-dispatch` cron trigger | `0,7,15,22,23,30,37,45,49,52 * * * *` | Starts with `workflow_dispatch`: `osm-watch.yml` (every 15 min), `hourly.yml` (`:07`), `healthz.yml` (`:07`, `:22`, `:37`, `:52`), olh'o'posto `import-stations.yml` (`:23`), the `refresh.yml` data runs (`:49` at 02, 08, 14 and 20) and its weekly report (Monday `06:00`). The table is in nap-dashboard `workers/dispatch/src/targets.js` |
 | Cache rules (`pictures`, `maptiles`, `panoramax`) | time-based, not cron | 30-day edge TTL on the static buckets; freshness comes from purges and from `current.json`, which is never cached |
 
 R2 lifecycle and retention: `ampere-archive` expires `raw/` after 7 days and has Bucket Lock on `v1/country=`. `pictures-staging` has no lifecycle rule yet while the Worker still reads staging copies of published photos (main-photo choice, construction merge, thumbnails).
 
 ### How the clocks line up
 
-- **The day's data arrives four times.** The Overpass dump changes at 00:49 and 12:49. `refresh.yml` runs two hours after each of those, and at the two points between. Each run uploads `chargers.json` to R2 and dispatches `pages.yml`. The olh'o'posto import (`:23`) and ohmigo's hourly check pick up the new model within the next hour.
+- **The day's data arrives four times, OSM edits sooner.** `refresh.yml` data runs start four times a day, and `osm-watch.yml` asks for an extra OSM build when the PT OSM changes. Each data run uploads `chargers.json` to R2 and dispatches `pages.yml`. The olh'o'posto import (`:23`) and ohmigo's hourly check pick up the new model within the next hour.
 - **Every hour**, in order: `:07` nap `hourly.yml`, `:17` Panoramax `db refresh`, `:23` olh'o'posto import. `hourly.yml` writes straight to R2 and does not touch Pages; each of its two products goes out on its own, so a fresh `changes.json` doesn't mean fresh shards. A gate job skips a run when both are recent enough.
 - **Every Monday**: `05:17` ocarroeletrico.com rebuild and `_OCE` sentinel, `06:00` nap weekly report (then the agent), `06:41` link check, `07:00` offers scrape.
 - **Shared writers are few and known.** D1 has two scheduled writers, the hourly import and the Worker's 6-hour cron, and both run station merges through the same `src/merge.ts`. Users write it too, through the Worker. Panoramax's Postgres has three writers: the API, the picture worker and the hourly `db refresh`, which rewrites the low-zoom grid table. nap's Pages site has one writer, `pages.yml`, whose `pages` concurrency group queues deploys instead of cancelling them.
