@@ -70,6 +70,8 @@ flowchart LR
   DGEG --> REF
   OSM --> REF
   OSM -- "replication diffs" --> OW
+  OSM -- "Geofabrik extract, bootstrap" --> OW
+  OSMCOPY -- "saved state" --> OW
   OW --> OSMCOPY
   OSMCOPY -- "osm job" --> REF
   OW -- "PT OSM changed: osm_only build" --> REF
