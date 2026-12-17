@@ -28,15 +28,15 @@ flowchart TB
     DNS(["DNS + Proxy + Full Strict TLS"])
     WAF(["WAF custom rules, 6 cache rules,<br/>1 rate-limit rule (/mcp), Access, Turnstile"])
     WK(["Worker olhaoposto<br/>5 rate-limit bindings + crons every 6 h at :00<br/>and hourly at :17 (map sites)"])
-    WD(["Worker gh-dispatch<br/>cron 0,7,22,23,37,49,52, no route"])
+    WD(["Worker gh-dispatch<br/>cron 0,7,15,22,23,30,37,45,49,52, no route"])
     D1KV[("D1 pictures (EU) + KV olhaoposto-oauth")]
-    R2[("R2: ampere-archive, pictures,<br/>pictures-staging, panoramax, basemap,<br/>proximacentauri")]
+    R2[("R2: ampere-archive, pictures,<br/>pictures-staging, panoramax, basemap,<br/>proximacentauri, entropy-of-the-map")]
   end
 
   REPOS -- push to main: Zerops webhook --> ZE
   REPOS -- push to main: Workers Builds --> WK
   REPOS -- push to main: Workers Builds --> WD
-  WD -- "hourly.yml :07<br/>healthz.yml every 15 min<br/>import-stations.yml :23<br/>refresh.yml data 02/08/14/20 :49<br/>weekly report Mon 06:00" --> GHA
+  WD -- "hourly.yml :07<br/>osm-watch.yml every 15 min<br/>healthz.yml every 15 min<br/>import-stations.yml :23<br/>refresh.yml data 02/08/14/20 :49<br/>weekly report Mon 06:00" --> GHA
   REPOS --> GHA
   GHA -- deploy-pages (OIDC) --> PAGES
   GHA -- "Wrangler D1 API token (hourly :23)" --> D1KV
@@ -57,6 +57,7 @@ flowchart TB
   ZOH -. "HTTP: status.json.gz" .-> R2
   GHA -- "HTTP: chargers.json (import :23)" --> R2
   GHA -- HTTP: Parquet & status --> R2
+  GHA -- "R2 S3 token: PT OSM copy (osm-watch)" --> R2
 ```
 
 Cron times are UTC. The native `schedule` crons of the dispatched workflows stay only as a late fallback (§5).
@@ -117,6 +118,7 @@ One account, one main zone on the **Free plan**, plus a second zone for the OMIE
 | `panoramax` | R2 | no | Panoramax `pano` | **No backup** of the original photos today |
 | `basemap` | R2 | yes, custom domain, TLS 1.3 minimum | nap site, olh'o'posto home page | Cache rule: 30 days, `current.json` never cached |
 | `proximacentauri` | R2 | yes, custom domain, TLS 1.3 minimum; `r2.dev` off | nap-dashboard `refresh.yml` and `hourly.yml` (write) | Western Europe location hint, no jurisdiction. Bucket CORS allows `GET`/`HEAD` from any origin. Cache rule: origin TTLs, 4xx and 5xx never cached |
+| `entropy-of-the-map` | R2 | no | nap-dashboard `osm-watch.yml` (read and write) and the `osm` job of `refresh.yml` (read) | Own copy of Portugal's OSM charging data; rebuilt from the Geofabrik extract when missing or too old |
 | `olhaoposto` | Worker | yes | everyone | Crons every 6 h and hourly (map sites file and exports); Workers Logs on; Free-plan 10 ms CPU per request |
 | `gh-dispatch` | Worker | no (no route, no `workers.dev`) | starts scheduled workflows in nap-dashboard and OlhaOPosto | One Cron Trigger; Workers Logs on; code in nap-dashboard `workers/dispatch/`, deployed by Workers Builds |
 | D1 `pictures` | D1, EU jurisdiction | via Worker | Worker, GHA import | Free-plan daily write budget shapes the import (writes only what changed) |
@@ -130,13 +132,14 @@ One account, one main zone on the **Free plan**, plus a second zone for the OMIE
 
 ## 5. GitHub Actions
 
-GitHub delivers this organisation's `schedule` runs hours late and folds the missed ones into one, so the Worker `gh-dispatch` starts the time-sensitive ones with `workflow_dispatch`: `hourly.yml` and olh'o'posto's `import-stations.yml` every hour, `healthz.yml` every 15 minutes, the data runs of `refresh.yml` four times a day and its weekly report. The times are in nap-dashboard `workers/dispatch/src/targets.js`. `refresh.yml` also starts `import-stations.yml` itself, in its `oop` job, when the model it published changed, so olh'o'posto doesn't wait for the next hour. The workflows' own crons stay as a fallback; gate jobs in `hourly.yml` and `refresh.yml` make a late one exit when the work is done.
+GitHub delivers this organisation's `schedule` runs hours late and folds the missed ones into one, so the Worker `gh-dispatch` starts the time-sensitive ones with `workflow_dispatch`: `hourly.yml` and olh'o'posto's `import-stations.yml` every hour, `healthz.yml` and `osm-watch.yml` every 15 minutes, the data runs of `refresh.yml` four times a day and its weekly report. The times are in nap-dashboard `workers/dispatch/src/targets.js`. `refresh.yml` also starts `import-stations.yml` itself, in its `oop` job, when the model it published changed, so olh'o'posto doesn't wait for the next hour. The workflows' own crons stay as a fallback; gate jobs in `hourly.yml` and `refresh.yml` make a late one exit when the work is done.
 
 Public repos run Actions minutes for free; AmpereArchive is private and only runs CI. Actions are pinned by SHA everywhere and Dependabot bumps them.
 
 | Repo | Workflow | When | What it does | Credentials it uses |
 | --- | --- | --- | --- | --- |
-| nap-dashboard | `refresh.yml` | 4×/day + weekly report on Monday | Whole pipeline, guards, uploads the `network` workflow artifact for `pages.yml`, uploads `chargers.json` to R2 `proximacentauri`; weekly run commits the reports | R2 token scoped to `proximacentauri` (`publish_r2` only), Push App (weekly publish), Dispatch App (`oop` job), tracker URL secret |
+| nap-dashboard | `refresh.yml` | 4×/day, when `osm-watch.yml` sees a PT OSM change (OSM build) + weekly report on Monday | Whole pipeline, guards, uploads the `network` workflow artifact for `pages.yml`, uploads `chargers.json` to R2 `proximacentauri`; weekly run commits the reports | R2 token scoped to `proximacentauri` (`publish_r2` only), R2 token scoped to `entropy-of-the-map` (`osm` job), Push App (weekly publish), Dispatch App (`oop` job), tracker URL secret |
+| nap-dashboard | `osm-watch.yml` | every 15 min | Keeps the PT OSM copy current from replication diffs; asks for an OSM build when it changes | R2 token scoped to `entropy-of-the-map`, `GITHUB_TOKEN` (`actions: write` to dispatch, issues on failure) |
 | nap-dashboard | `hourly.yml` | hourly | Last 24 h and per-socket usage shards from the archive → artifacts and R2 `proximacentauri` | R2 token scoped to `proximacentauri` (publish job only) |
 | nap-dashboard | `healthz.yml` | every 15 min | Checks the services nap-dashboard depends on and its R2 files; keeps one issue | `GITHUB_TOKEN` (issues) |
 | nap-dashboard | `pages.yml` | after `refresh.yml`, and on push | Picks the newest trusted `network` artifact, validates, deploys Pages, IndexNow | GitHub OIDC (`id-token: write`, `pages: write`) |
@@ -229,7 +232,7 @@ Names only. Values are in the platform's secret store, never in a repo.
 | Zerops `pano` | `FS_URL` (R2 keys inside), `FLASK_SECRET_KEY` |
 | Worker `olhaoposto` | `PANORAMAX_TOKEN`, `PANORAMAX_REPORT_KEY`, `OSM_CLIENT_ID`, `OSM_CLIENT_SECRET`, `TURNSTILE_SECRET`, `TURNSTILE_SITEKEY`, `CF_CACHE_PURGE_TOKEN`, `CF_ZONE_ID` |
 | Worker `gh-dispatch` | `DISPATCH_APP_PRIVATE_KEY` (variable `DISPATCH_APP_CLIENT_ID`): key of a GitHub App with Actions read and write on nap-dashboard and OlhaOPosto only |
-| nap-dashboard Actions | `PUSH_APP_PRIVATE_KEY`, `TRACKER_URL`, `OPENCODE_API_KEY`, `R2_ACCESS_KEY_ID`, `R2_SECRET_ACCESS_KEY` (token scoped to `basemap`), `PROXIMACENTAURI_R2_ACCESS_KEY_ID`, `PROXIMACENTAURI_R2_SECRET_ACCESS_KEY` (token scoped to `proximacentauri`), `DISPATCH_APP_PRIVATE_KEY` (the `oop` job's App, Actions write on OlhaOPosto) (variables: `PUSH_APP_CLIENT_ID`, `DISPATCH_APP_CLIENT_ID`, `AMPERE_ARCHIVE_URL`, `NAP_STATUS_SOURCE`, `R2_ACCOUNT_ID`, `OPENCODE_MODEL`) |
+| nap-dashboard Actions | `PUSH_APP_PRIVATE_KEY`, `TRACKER_URL`, `OPENCODE_API_KEY`, `R2_ACCESS_KEY_ID`, `R2_SECRET_ACCESS_KEY` (token scoped to `basemap`), `PROXIMACENTAURI_R2_ACCESS_KEY_ID`, `PROXIMACENTAURI_R2_SECRET_ACCESS_KEY` (token scoped to `proximacentauri`), `ENTROPY_R2_ACCESS_KEY_ID`, `ENTROPY_R2_SECRET_ACCESS_KEY` (token scoped to `entropy-of-the-map`), `DISPATCH_APP_PRIVATE_KEY` (the `oop` job's App, Actions write on OlhaOPosto) (variables: `PUSH_APP_CLIENT_ID`, `DISPATCH_APP_CLIENT_ID`, `AMPERE_ARCHIVE_URL`, `NAP_STATUS_SOURCE`, `R2_ACCOUNT_ID`, `OPENCODE_MODEL`) |
 | ohmigo-mcp Actions | `OFFERS_APP_PRIVATE_KEY` (variable `OFFERS_APP_CLIENT_ID`); optional `ANTHROPIC_API_KEY` for `evals.yml` |
 | OlhaOPosto Actions | `CLOUDFLARE_API_TOKEN`, `CLOUDFLARE_ACCOUNT_ID` |
 | `_OCE` Actions | `OCE_APP_PRIVATE_KEY` (variable `OCE_APP_CLIENT_ID`) |
