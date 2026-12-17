@@ -138,7 +138,7 @@ Public repos run Actions minutes for free; AmpereArchive is private and only run
 
 | Repo | Workflow | When | What it does | Credentials it uses |
 | --- | --- | --- | --- | --- |
-| nap-dashboard | `refresh.yml` | 4×/day + weekly report on Monday | Whole pipeline, guards, uploads the `network` workflow artifact for `pages.yml`, uploads `chargers.json` to R2 `proximacentauri`; weekly run commits the reports | R2 token scoped to `proximacentauri` (`publish_r2` only), Push App (weekly publish), Dispatch App (`oop` job), tracker URL secret |
+| nap-dashboard | `refresh.yml` | 4×/day, when `osm-watch.yml` sees a PT OSM change (OSM build) + weekly report on Monday | Whole pipeline, guards, uploads the `network` workflow artifact for `pages.yml`, uploads `chargers.json` to R2 `proximacentauri`; weekly run commits the reports | R2 token scoped to `proximacentauri` (`publish_r2` only), R2 token scoped to `entropy-of-the-map` (`osm` job), Push App (weekly publish), Dispatch App (`oop` job), tracker URL secret |
 | nap-dashboard | `osm-watch.yml` | every 15 min | Keeps the PT OSM copy current from replication diffs; asks for an OSM build when it changes | R2 token scoped to `entropy-of-the-map`, `GITHUB_TOKEN` (`actions: write` to dispatch, issues on failure) |
 | nap-dashboard | `hourly.yml` | hourly | Last 24 h and per-socket usage shards from the archive → artifacts and R2 `proximacentauri` | R2 token scoped to `proximacentauri` (publish job only) |
 | nap-dashboard | `healthz.yml` | every 15 min | Checks the services nap-dashboard depends on and its R2 files; keeps one issue | `GITHUB_TOKEN` (issues) |
