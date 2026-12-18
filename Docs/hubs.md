@@ -28,7 +28,7 @@ There used to be a level above: the **hub** (`HUB-w…`, `HUB-r…`), an OpenStr
 - most held the smallest possible group, two loose sites or one station area and one site;
 - many held a single operator.
 
-What a hub did well, the place's name, the station area keeps: a station area inside a named place takes its name (below), so a search for a shopping centre still finds each of its station areas.
+What a hub did well, naming the place, the station area keeps: a station area inside a named place can take its name (see the naming rules below), so a search for a shopping centre still finds each of its station areas.
 
 The model no longer publishes `hubs` nor a per-site `hub` (its `schema` 2). OlhaOPosto keeps the hubs it had as dissolved locations (see [When a location changes](#when-a-location-changes)).
 
@@ -62,7 +62,7 @@ The outline test is a point-in-polygon in the standard library, as `osm_places.p
 
 - **It groups only with two or more NAP sites.** An area around a single site is just that site's element.
 - **A site in two areas** (overlapping areas) stays in the one that has it in its `ref`, else the smaller one; when both list it, the smaller one.
-- **Sites under construction** (OpenStreetMap only, ids `OSM-…`) are listed in the area they fall in, but don't count toward the two.
+- **Sites under construction** (OpenStreetMap only, ids `OSM-…`) are listed in the area they fall in, but don't count toward the two-site minimum.
 - **Name.** The area's own `name` is the mappers' code shorthand (`GDL-00008/27/28/…`), so it isn't shown. In order, the shown name is:
   1. the name of the place that holds the area's centre, from the place kinds below;
   2. the NAP name its sites share;

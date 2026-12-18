@@ -10,7 +10,7 @@ No IDs, IPs or account names live here on purpose. Look them up in the Zerops an
 flowchart TB
   subgraph GH["GitHub"]
     direction TB
-    REPOS[("10 repos: _OCE + 9 submodules<br/>8 public, AmpereArchive private")]
+    REPOS[("10 repos: _OCE + 9 submodules<br/>8 public, _OCE and AmpereArchive private")]
     GHA(["Actions<br/>CI, shared workflows, pipelines,<br/>scrapes, imports, submodule sync"])
     PAGES(["Pages<br/>ocarroeletrico.com, voltaria.*, postos.*"])
   end
@@ -140,7 +140,7 @@ Public repos run Actions minutes for free; AmpereArchive is private and only run
 | --- | --- | --- | --- | --- |
 | nap-dashboard | `refresh.yml` | 4×/day, when `osm-watch.yml` sees a PT OSM change (OSM build) + weekly report on Monday | Whole pipeline, guards, uploads the `network` workflow artifact for `pages.yml`, uploads `chargers.json` to R2 `proximacentauri`; weekly run commits the reports | R2 token scoped to `proximacentauri` (`publish_r2` only), R2 token scoped to `entropy-of-the-map` (`osm` job), Push App (weekly publish), Dispatch App (`oop` job), tracker URL secret |
 | nap-dashboard | `osm-watch.yml` | every 15 min | Keeps the PT OSM copy current from replication diffs; asks for an OSM build when it changes | R2 token scoped to `entropy-of-the-map`, `GITHUB_TOKEN` (`actions: write` to dispatch, issues on failure) |
-| nap-dashboard | `hourly.yml` | hourly | Last 24 h and per-socket usage shards from the archive → artifacts and R2 `proximacentauri` | R2 token scoped to `proximacentauri` (publish job only) |
+| nap-dashboard | `hourly.yml` | hourly | Last 24 h and per-site usage shards from the archive → artifacts and R2 `proximacentauri` | R2 token scoped to `proximacentauri` (publish job only) |
 | nap-dashboard | `healthz.yml` | every 15 min | Checks the services nap-dashboard depends on and its R2 files; keeps one issue | `GITHUB_TOKEN` (issues) |
 | nap-dashboard | `pages.yml` | after `refresh.yml`, and on push | Picks the newest trusted `network` artifact, validates, deploys Pages, IndexNow | GitHub OIDC (`id-token: write`, `pages: write`) |
 | nap-dashboard | `basemap-tiles.yml` | monthly | Cuts Portugal from the Protomaps build; builds the "Rede elétrica" overlay from Geofabrik's Portugal extract (osmium, tippecanoe); uploads both over R2's S3 API | R2 token scoped to `basemap` |
