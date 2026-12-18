@@ -55,7 +55,7 @@ Before adding a rule on these hosts:
 - **Don't narrow the CORS of the `proximacentauri` bucket.** Cloudflare normally caches one copy per `Origin`, but on this host every `Origin` shares the same copy, so `postos.*` can get the copy that ohmigo or the olh'o'posto import fetched without one. With a list of origins in the bucket, that copy can arrive without the header, or with another site's, and the browser refuses it. CORS doesn't stop a script anyway. Check: ask for the same file with four or five made-up `Origin` values in a row; after the first ones, each new `Origin` gets a `HIT`. One pair isn't enough: a cold cache can answer `MISS` twice.
 - **Don't block default User-Agents** (`curl`, `node`, `Python-urllib`). The guide's examples, a local ohmigo and its evals arrive with them, and a scraper only has to change the header.
 - **Don't challenge hosting networks.** Our GitHub Actions jobs come from them, and so can an assistant opening a file for someone. Neither can solve a challenge.
-- **The same data is also served outside this zone**, in the site's own JSON (`postos.*/data/`, GitHub Pages). No rule here covers it.
+- **The network data is also served outside this zone**, in the site's own JSON (`postos.*/data/`, GitHub Pages), though the usage shards and 24 h changes aren't. No rule here covers that copy.
 
 To limit how much one client takes, count its requests in a Worker, as with any other limit (above).
 
