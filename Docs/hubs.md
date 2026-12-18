@@ -28,7 +28,7 @@ There used to be a level above: the **hub** (`HUB-w…`, `HUB-r…`), an OpenStr
 - most held the smallest possible group, two loose sites or one station area and one site;
 - many held a single operator.
 
-What a hub did well, naming the place, the station area keeps: a station area inside a named place takes its name (below), so a search for a shopping centre still finds each of its station areas.
+What a hub did well, naming the place, the station area keeps: a station area inside a named place can take its name (see the naming rules below), so a search for a shopping centre still finds each of its station areas.
 
 The model no longer publishes `hubs` nor a per-site `hub` (its `schema` 2). OlhaOPosto keeps the hubs it had as dissolved locations (see [When a location changes](#when-a-location-changes)).
 
