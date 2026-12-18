@@ -139,7 +139,7 @@ Ubuntu:
 - The user reads the code in `/var/www` (owned by `zerops`) but can't write it. It writes in `/tmp`: point caches and `HOME` there if something needs them. Anything installed outside `/var/www` must be readable by it (Ubuntu creates home directories as `0750`).
 - `run.start` runs without a shell, so `cd dir && …` fails: use `startCommands` with `workingDir`. Where `startCommands` do go through a shell (seen on Ubuntu), quote shell characters.
 - **Owner credentials stay out of the process.** Work that needs them (database owner or superuser) runs in `initCommands`, and the start command strips the variable: `env -u <VARIABLE> <command>`.
-- This doesn't hide the secrets the app does use: they're in its environment. It stops code changes, installs and root.
+- This doesn't hide the secrets the app does use: they're in its environment. It stops the process from changing code, installing software or running as root.
 - `prepareCommands` are cached. A redeploy alone doesn't rebuild that image: after clearing the runtime prepare cache, deploy again and check the user.
 
 After a deploy that touches this, in the container's terminal:
