@@ -68,7 +68,7 @@ Cron times are UTC. The native `schedule` crons of the dispatched workflows stay
 | --- | --- | --- | --- |
 | `ocarroeletrico.com` | The site for drivers (from Voltaria) | GitHub Pages (OCarroEletrico) | `pages.yml`: push to `main` and every Monday |
 | `voltaria.ocarroeletrico.com` | What Voltaria is, how to use it | GitHub Pages (Voltaria) | `pages.yml`: push to `main` |
-| `postos.ocarroeletrico.com` | NAP dashboard pages and `site/data` (the old `nap.` host redirects here) | GitHub Pages (nap-dashboard) | `pages.yml`, triggered by `refresh.yml` and by pushes |
+| `postos.ocarroeletrico.com` | NAP dashboard pages and `site/data` (the old `nap.` host redirects here) | GitHub Pages (Postos PT) | `pages.yml`, triggered by `refresh.yml` and by pushes |
 | `ceme.ocarroeletrico.com` | CEME simulator and `/v1` API | Zerops `CEME` → `api` | Zerops webhook on push to `main` |
 | OMIE statistics domain (separate zone) | `/omie` page, same `api` service picked by `Host` | Zerops `CEME` → `api` | same |
 | `ohmigo.ocarroeletrico.com` | MCP server at `/mcp`, landing and legal pages | Zerops `ohmigo-mcp` → `mcp` | Zerops webhook on push to `main` |
@@ -77,7 +77,7 @@ Cron times are UTC. The native `schedule` crons of the dispatched workflows stay
 | `panoramax.ocarroeletrico.com` | Panoramax instance (federated in `api.panoramax.xyz` as `olhoposto`) | Zerops `Panoramax` → `pano` | Zerops webhook on push to `main` |
 | AmpereArchive public host | Current status and history, read-only, one path prefix only | R2 custom domain on the archive bucket | written by the collector |
 | `maptiles.ocarroeletrico.com` | Basemap and power-grid pmtiles, glyphs, sprites | R2 `basemap` custom domain | `basemap-tiles.yml`, monthly |
-| `proximacentauri.ocarroeletrico.com` | The only public copy of nap-dashboard's network model, 24 h changes and usage shards; CORS open for `GET`/`HEAD` | R2 `proximacentauri` custom domain | written by the `publish_r2` jobs of `refresh.yml` and `hourly.yml` |
+| `proximacentauri.ocarroeletrico.com` | The only public copy of Postos PT's network model, 24 h changes and usage shards; CORS open for `GET`/`HEAD` | R2 `proximacentauri` custom domain | written by the `publish_r2` jobs of `refresh.yml` and `hourly.yml` |
 
 The collector has no public route; its `/healthz` is for the Zerops checks.
 
@@ -117,10 +117,10 @@ One account, one main zone on the **Free plan**, plus a second zone for the OMIE
 | `pictures-staging` | R2 | no | Worker | Must be a separate bucket: everything in `pictures` is public. Also holds pre-built `photos.json` and `sitemap.xml` snapshots under `_internal/`. No lifecycle rule: the Worker still reads the staging copies of published photos |
 | `panoramax` | R2 | no | Panoramax `pano` | **No backup** of the original photos today |
 | `basemap` | R2 | yes, custom domain, TLS 1.3 minimum | nap site, olh'o'posto home page | Cache rule: 30 days, `current.json` never cached |
-| `proximacentauri` | R2 | yes, custom domain, TLS 1.3 minimum; `r2.dev` off | nap-dashboard `refresh.yml` and `hourly.yml` (write) | Western Europe location hint, no jurisdiction. Bucket CORS allows `GET`/`HEAD` from any origin. Cache rule: origin TTLs, 4xx and 5xx never cached |
-| `entropy-of-the-map` | R2 | no | nap-dashboard `osm-watch.yml` (read and write) and the `osm` job of `refresh.yml` (read) | Own copy of Portugal's OSM charging data; rebuilt from the Geofabrik extract when missing or too old |
+| `proximacentauri` | R2 | yes, custom domain, TLS 1.3 minimum; `r2.dev` off | Postos PT `refresh.yml` and `hourly.yml` (write) | Western Europe location hint, no jurisdiction. Bucket CORS allows `GET`/`HEAD` from any origin. Cache rule: origin TTLs, 4xx and 5xx never cached |
+| `entropy-of-the-map` | R2 | no | Postos PT `osm-watch.yml` (read and write) and the `osm` job of `refresh.yml` (read) | Own copy of Portugal's OSM charging data; rebuilt from the Geofabrik extract when missing or too old |
 | `olhaoposto` | Worker | yes | everyone | Crons every 6 h and hourly (map sites file and exports); Workers Logs on; Free-plan 10 ms CPU per request |
-| `gh-dispatch` | Worker | no (no route, no `workers.dev`) | starts scheduled workflows in nap-dashboard and OlhaOPosto | One Cron Trigger; Workers Logs on; code in nap-dashboard `workers/dispatch/`, deployed by Workers Builds |
+| `gh-dispatch` | Worker | no (no route, no `workers.dev`) | starts scheduled workflows in Postos PT and OlhaOPosto | One Cron Trigger; Workers Logs on; code in Postos PT `workers/dispatch/`, deployed by Workers Builds |
 | D1 `pictures` | D1, EU jurisdiction | via Worker | Worker, GHA import | Free-plan daily write budget shapes the import (writes only what changed) |
 | `olhaoposto-oauth` | KV | via Worker | MCP OAuth grants | ID looked up by title at deploy, not committed |
 | Rate-limit bindings | Workers | — | upload, login, search, takedown, flag (`FLAG_LIMIT`) | In the Worker because the zone's single Free rate-limiting rule is taken |
@@ -132,7 +132,7 @@ One account, one main zone on the **Free plan**, plus a second zone for the OMIE
 
 ## 5. GitHub Actions
 
-GitHub delivers this organisation's `schedule` runs hours late and folds the missed ones into one, so the Worker `gh-dispatch` starts the time-sensitive ones with `workflow_dispatch`: `hourly.yml` and olh'o'posto's `import-stations.yml` every hour, `healthz.yml` and `osm-watch.yml` every 15 minutes, the data runs of `refresh.yml` four times a day and its weekly report. The times are in nap-dashboard `workers/dispatch/src/targets.js`. `refresh.yml` also starts `import-stations.yml` itself, in its `oop` job, when the model it published changed, so olh'o'posto doesn't wait for the next hour. The workflows' own crons stay as a fallback; gate jobs in `hourly.yml` and `refresh.yml` make a late one exit when the work is done.
+GitHub delivers this organisation's `schedule` runs hours late and folds the missed ones into one, so the Worker `gh-dispatch` starts the time-sensitive ones with `workflow_dispatch`: `hourly.yml` and olh'o'posto's `import-stations.yml` every hour, `healthz.yml` and `osm-watch.yml` every 15 minutes, the data runs of `refresh.yml` four times a day and its weekly report. The times are in Postos PT `workers/dispatch/src/targets.js`. `refresh.yml` also starts `import-stations.yml` itself, in its `oop` job, when the model it published changed, so olh'o'posto doesn't wait for the next hour. The workflows' own crons stay as a fallback; gate jobs in `hourly.yml` and `refresh.yml` make a late one exit when the work is done.
 
 Public repos run Actions minutes for free; AmpereArchive is private and only runs CI. Actions are pinned by SHA everywhere and Dependabot bumps them.
 
@@ -162,7 +162,7 @@ Public repos run Actions minutes for free; AmpereArchive is private and only run
 | `_OCE` | `sentinel.yml` | push, PRs, weekly (`17 5 * * 1`) | Cross-repo contract checks | `OCE_APP` (read) |
 | AmpereArchive | `ci.yml` | push, PRs | `npm test` | none |
 
-Three GitHub Apps exist only to push or open PRs in a way that triggers workflows (`PUSH_APP` in nap-dashboard, `OFFERS_APP` in ohmigo-mcp, `OCE_APP` in `_OCE`; a `GITHUB_TOKEN` push does not trigger downstream workflows). Their tokens are minted per job and live one hour. A fourth App signs in the Worker `gh-dispatch`: it has Actions read and write only, so it can't push, and the Worker mints a one-hour token for the repositories of each slot. A fifth App, also Actions-only and installed on OlhaOPosto only, lets nap-dashboard's `refresh.yml` start the olh'o'posto import. Its credentials in nap-dashboard use the same names as the Worker's (`DISPATCH_APP_*`) but belong to that other App: to fix a 404 in the `oop` job, install that App on OlhaOPosto, not the Worker's.
+Three GitHub Apps exist only to push or open PRs in a way that triggers workflows (`PUSH_APP` in Postos PT, `OFFERS_APP` in ohmigo-mcp, `OCE_APP` in `_OCE`; a `GITHUB_TOKEN` push does not trigger downstream workflows). Their tokens are minted per job and live one hour. A fourth App signs in the Worker `gh-dispatch`: it has Actions read and write only, so it can't push, and the Worker mints a one-hour token for the repositories of each slot. A fifth App, also Actions-only and installed on OlhaOPosto only, lets Postos PT's `refresh.yml` start the olh'o'posto import. Its credentials in Postos PT use the same names as the Worker's (`DISPATCH_APP_*`) but belong to that other App: to fix a 404 in the `oop` job, install that App on OlhaOPosto, not the Worker's.
 
 ### Shared CI, submodules and trust boundaries
 
@@ -231,7 +231,7 @@ Names only. Values are in the platform's secret store, never in a repo.
 | Zerops `mcp` | `CEME_API_KEY`, `DATASET_URL`, `HEALTHZ_TOKEN`, optional `ARCHIVE_STATUS_URL`, `OPENAI_APPS_CHALLENGE`, `SITE_USAGE_URL`, `CEME_API_URL` |
 | Zerops `pano` | `FS_URL` (R2 keys inside), `FLASK_SECRET_KEY` |
 | Worker `olhaoposto` | `PANORAMAX_TOKEN`, `PANORAMAX_REPORT_KEY`, `OSM_CLIENT_ID`, `OSM_CLIENT_SECRET`, `TURNSTILE_SECRET`, `TURNSTILE_SITEKEY`, `CF_CACHE_PURGE_TOKEN`, `CF_ZONE_ID` |
-| Worker `gh-dispatch` | `DISPATCH_APP_PRIVATE_KEY` (variable `DISPATCH_APP_CLIENT_ID`): key of a GitHub App with Actions read and write on nap-dashboard and OlhaOPosto only |
+| Worker `gh-dispatch` | `DISPATCH_APP_PRIVATE_KEY` (variable `DISPATCH_APP_CLIENT_ID`): key of a GitHub App with Actions read and write on Postos PT and OlhaOPosto only |
 | nap-dashboard Actions | `PUSH_APP_PRIVATE_KEY`, `TRACKER_URL`, `OPENCODE_API_KEY`, `R2_ACCESS_KEY_ID`, `R2_SECRET_ACCESS_KEY` (token scoped to `basemap`), `PROXIMACENTAURI_R2_ACCESS_KEY_ID`, `PROXIMACENTAURI_R2_SECRET_ACCESS_KEY` (token scoped to `proximacentauri`), `ENTROPY_R2_ACCESS_KEY_ID`, `ENTROPY_R2_SECRET_ACCESS_KEY` (token scoped to `entropy-of-the-map`), `DISPATCH_APP_PRIVATE_KEY` (the `oop` job's App, Actions write on OlhaOPosto) (variables: `PUSH_APP_CLIENT_ID`, `DISPATCH_APP_CLIENT_ID`, `AMPERE_ARCHIVE_URL`, `NAP_STATUS_SOURCE`, `R2_ACCOUNT_ID`, `OPENCODE_MODEL`) |
 | ohmigo-mcp Actions | `OFFERS_APP_PRIVATE_KEY` (variable `OFFERS_APP_CLIENT_ID`); optional `ANTHROPIC_API_KEY` for `evals.yml` |
 | OlhaOPosto Actions | `CLOUDFLARE_API_TOKEN`, `CLOUDFLARE_ACCOUNT_ID` |
@@ -257,7 +257,7 @@ The same `CEME_API_KEY` value sits in two Zerops projects (CEME issues it, ohmig
 - ohmigo-mcp: `docs/06-run-and-deploy.md`.
 - AmpereArchive: `Docs/deploy.md`.
 - OlhaOPosto: `Docs/infra.md` (Panoramax on Zerops) and `Docs/cloudflare.md` (olh'o'posto's own Cloudflare resources).
-- nap-dashboard: `docs/workflows.md` (workflows, secrets, basemap).
+- Postos PT: `docs/workflows.md` (workflows, secrets, basemap).
 - Shared CI (IndexNow, DCO, CLA): OCarroEletrico `docs/shared-ci.md`.
 - Zerops exposure runbook and zone-wide Cloudflare rules: the public `CarregaErvilhas/Architecture` repo, `Docs/zerops-exposure.md` and `Docs/cloudflare-zone.md`. The per-service docs above keep only their own service and link there.
 
