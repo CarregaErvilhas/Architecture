@@ -48,7 +48,7 @@ DDoS protection is in front of everything proxied.
 
 ## Public data files: open on purpose
 
-`proximacentauri.*`, AmpereArchive's public prefix and ohmigo's `/dados*` answer any client: no key, no User-Agent rule, CORS open to any origin. For `proximacentauri.*`, [Postos PT's consumer guide](https://github.com/CarregaErvilhas/nap-dashboard/blob/main/docs/data-consumers.md) promises it and shows how with `curl`. Personal, academic and non-profit use is free; commercial use needs [a licence](https://ocarroeletrico.com/en/licensing/), and nothing in a request tells the two apart.
+`proximacentauri.*`, AmpereArchive's public prefix and ohmigo's `/dados*` answer any client: no key, no User-Agent rule, CORS open to any origin. For `proximacentauri.*`, [Postos PT's consumer guide](https://github.com/CarregaErvilhas/nap-dashboard/blob/main/docs/data-consumers.md) promises it and shows how with `curl`. Personal, academic and non-profit use is free, as is a CPO's use of the Operators page and its data; commercial use and heavy use (even non-commercial) need [a licence](https://ocarroeletrico.com/en/licensing/), and nothing in a request tells them apart.
 
 Before adding a rule on these hosts:
 
