@@ -27,7 +27,7 @@ flowchart TB
     direction TB
     DNS(["DNS + Proxy + Full Strict TLS"])
     WAF(["WAF custom rules, 6 cache rules,<br/>1 rate-limit rule (/mcp), Access, Turnstile"])
-    WK(["Worker olhaoposto<br/>5 rate-limit bindings + crons every 6 h at :00<br/>and hourly at :17 (map sites)"])
+    WK(["Worker olhaoposto<br/>6 rate-limit bindings + crons every 6 h at :00<br/>and hourly at :17 (map sites)"])
     WD(["Worker gh-dispatch<br/>cron 0,7,15,22,23,30,37,45,49,52, no route"])
     D1KV[("D1 pictures (EU) + KV olhaoposto-oauth")]
     R2[("R2: ampere-archive, pictures,<br/>pictures-staging, panoramax, basemap,<br/>proximacentauri, entropy-of-the-map")]
@@ -123,7 +123,7 @@ One account, one main zone on the **Free plan**, plus a second zone for the OMIE
 | `gh-dispatch` | Worker | no (no route, no `workers.dev`) | starts scheduled workflows in nap-dashboard and OlhaOPosto | One Cron Trigger; Workers Logs on; code in nap-dashboard `workers/dispatch/`, deployed by Workers Builds |
 | D1 `pictures` | D1, EU jurisdiction | via Worker | Worker, GHA import | Free-plan daily write budget shapes the import (writes only what changed) |
 | `olhaoposto-oauth` | KV | via Worker | MCP OAuth grants | ID looked up by title at deploy, not committed |
-| Rate-limit bindings | Workers | — | upload, login, search, takedown, flag (`FLAG_LIMIT`) | In the Worker because the zone's single Free rate-limiting rule is taken |
+| Rate-limit bindings | Workers | — | upload, login, search, takedown, flag (`FLAG_LIMIT`), feedback (`FEEDBACK_LIMIT`) | In the Worker because the zone's single Free rate-limiting rule is taken |
 | Rate-limiting rule | WAF | — | ohmigo `/mcp`, any method, every host in the zone, per IP | The only one the Free plan allows. Live and enabled |
 | WAF custom rules | WAF | — | the archive's public host, Panoramax reports (only from the Worker) | |
 | Cache rules | Cache | — | ohmigo `/dados`, `pictures`, `maptiles`, `proximacentauri`, two for `panoramax` | Panoramax sends `public` on everything; the rules stop the API and tiles being cached |
