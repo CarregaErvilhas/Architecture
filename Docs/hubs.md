@@ -45,7 +45,7 @@ The model format, the pipeline and the screens are in each repo, not here.
 
 ## Station areas
 
-**Source:** the `amenity=charging_station` ways in the PT OSM file: Postos PT's own copy, kept by `osm-watch.yml`, or as a fallback `Todos.json`, the Overpass dump behind the community map "Postos de Carregamento v2.1". The file includes the ways' nodes, so each area's outline is known.
+**Source:** the `amenity=charging_station` ways in the PT OSM file: nap-dashboard's own copy, kept by `osm-watch.yml`, or as a fallback `Todos.json`, the Overpass dump behind the community map "Postos de Carregamento v2.1". The file includes the ways' nodes, so each area's outline is known.
 
 **Members.** These are the two methods the community suggested, used together:
 
@@ -86,7 +86,7 @@ The outline test is a point-in-polygon in the standard library, as `osm_places.p
 | 10 | `amenity=parking` | car park |
 | 11 | `tourism=hotel` | hotel |
 
-The list matches Postos PT's `osm_places.py` `KINDS`. The place outlines come from Geofabrik. Without them, or without the PT OSM file, the model leaves the `stationAreas` key out for that run rather than publish station areas without their names. An absent `stationAreas` key means "no new information": readers keep the locations they had, and nothing is dissolved. Only a model that has `stationAreas` and lacks a location dissolves it. This rule is for station areas only: schema 2 without `hubs` instead asks readers to drop any hubs they kept (see [When a location changes](#when-a-location-changes)).
+The list matches nap-dashboard's `osm_places.py` `KINDS`. The place outlines come from Geofabrik. Without them, or without the PT OSM file, the model leaves the `stationAreas` key out for that run rather than publish station areas without their names. An absent `stationAreas` key means "no new information": readers keep the locations they had, and nothing is dissolved. Only a model that has `stationAreas` and lacks a location dissolves it. This rule is for station areas only: schema 2 without `hubs` instead asks readers to drop any hubs they kept (see [When a location changes](#when-a-location-changes)).
 
 ## Examples, checked against OpenStreetMap
 
@@ -102,7 +102,7 @@ The list matches Postos PT's `osm_places.py` `KINDS`. The place outlines come fr
 
 ## Manual exceptions
 
-A small file in Postos PT (`assets/station_areas_manual.json`), each entry with `source` and `checkedAt`, holds only two kinds of exception:
+A small file in nap-dashboard (`assets/station_areas_manual.json`), each entry with `source` and `checkedAt`, holds only two kinds of exception:
 
 - a name override;
 - a site to exclude from a station area.
@@ -136,7 +136,7 @@ This is the contract for every reader of the model.
 
 **What we read:**
 
-- **Charging stations:** the `amenity=charging_station` areas and nodes, and the `man_made=charge_point` nodes, all from the same PT OSM file. Sites are joined to the NAP by `ref` or `ref:EU:EVSE`, as described in Postos PT's [`docs/network-model.md`](https://github.com/CarregaErvilhas/nap-dashboard/blob/main/docs/network-model.md#joining-osm-to-the-nap).
+- **Charging stations:** the `amenity=charging_station` areas and nodes, and the `man_made=charge_point` nodes, all from the same PT OSM file. Sites are joined to the NAP by `ref` or `ref:EU:EVSE`, as described in nap-dashboard's [`docs/network-model.md`](https://github.com/CarregaErvilhas/nap-dashboard/blob/main/docs/network-model.md#joining-osm-to-the-nap).
 - **Place outlines:** from Geofabrik's Portugal extract, once a day.
 
 **What we write:**
