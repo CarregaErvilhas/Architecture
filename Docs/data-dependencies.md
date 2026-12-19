@@ -229,7 +229,7 @@ flowchart LR
   STATIC[/"pictures.*: static link per<br/>station, socket and location"/]
   MAINAPI[/"API: main-photos, photos.json"/]
   LIVEAPI[/"API: stations/{id}, locations/{id}<br/>5 min memo, purged on change"/]
-  SITES[/"API: sites<br/>where a photo is missing"/]
+  SITES[/"API: sites, with<br/>or without a photo"/]
   ASK[/"nap confirmar.json:<br/>open questions"/]
 
   subgraph ND["nap-dashboard"]
@@ -262,8 +262,10 @@ flowchart LR
   LIVEAPI -- on opening site/location --> NAPSITE
   SITES -- trip game --> NAPSITE
   SITES -- trip game --> OHMCP
+  ASK -- trip game --> NAPSITE
+  ASK -- trip game --> USER
   ASK -- trip game --> OHMCP
-  ASK -- "trip game, points for answers" --> WK
+  ASK -- "trip game over MCP, and which<br/>comments answer a question" --> WK
   STATIC --> NAPSITE
   STATIC --> OHMCP
   PANO -- thumbnails --> NAPSITE
