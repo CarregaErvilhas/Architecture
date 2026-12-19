@@ -8,7 +8,7 @@ This file says what each rule is for and who depends on it. The dashboard owns t
 
 - SSL mode **Full (strict)**, **IPv6** on and **Always Use HTTPS** on: Zerops origins need the first two.
 - **Minimum TLS** for the zone is 1.2, with 1.3 on.
-- The **R2 custom domains** (`pictures.*`, `maptiles.*`, `proximacentauri.*` and AmpereArchive's host) require **TLS 1.3**. Older clients can't connect to them. The setting is per custom domain, not the zone's. `proximacentauri.*` is the only public copy of nap-dashboard's network model, 24 h changes and usage shards, so the nap site, ohmigo and the olh'o'posto import all depend on it.
+- The **R2 custom domains** (`pictures.*`, `maptiles.*`, `proximacentauri.*` and AmpereArchive's host) require **TLS 1.3**. Older clients can't connect to them. The setting is per custom domain, not the zone's. `proximacentauri.*` is the only public copy of Postos PT's network model, 24 h changes and usage shards, so the nap site, ohmigo and the olh'o'posto import all depend on it.
 - Cloudflare adds **HSTS** with `includeSubDomains` and preload, so every subdomain is committed to HTTPS.
 - One Configuration Rule: Hotlink Protection off on `pictures.*` and `panoramax.*` (below). If a Zerops certificate stops being issued because of the HTTPS redirect, the fix is a redirect rule, not a second Configuration Rule ([zerops-exposure.md](zerops-exposure.md)).
 
@@ -48,7 +48,7 @@ DDoS protection is in front of everything proxied.
 
 ## Public data files: open on purpose
 
-`proximacentauri.*`, AmpereArchive's public prefix and ohmigo's `/dados*` answer any client: no key, no User-Agent rule, CORS open to any origin. For `proximacentauri.*`, [nap-dashboard's consumer guide](https://github.com/CarregaErvilhas/nap-dashboard/blob/main/docs/data-consumers.md) promises it and shows how with `curl`. Personal, academic and non-profit use is free; commercial use needs [a licence](https://ocarroeletrico.com/en/licensing/), and nothing in a request tells the two apart.
+`proximacentauri.*`, AmpereArchive's public prefix and ohmigo's `/dados*` answer any client: no key, no User-Agent rule, CORS open to any origin. For `proximacentauri.*`, [Postos PT's consumer guide](https://github.com/CarregaErvilhas/nap-dashboard/blob/main/docs/data-consumers.md) promises it and shows how with `curl`. Personal, academic and non-profit use is free; commercial use needs [a licence](https://ocarroeletrico.com/en/licensing/), and nothing in a request tells the two apart.
 
 Before adding a rule on these hosts:
 

@@ -6,7 +6,7 @@ Three diagrams, one per data family, then the contract table that every diagram 
 
 ## 1. Network data (the spine)
 
-Everything about chargers, sockets, status and history comes from the national access point (NAP) and flows through two producers: the **AmpereArchive collector** (status history) and the **nap-dashboard pipeline** (the network model).
+Everything about chargers, sockets, status and history comes from the national access point (NAP) and flows through two producers: the **AmpereArchive collector** (status history) and the **Postos PT pipeline** (the network model).
 
 ```mermaid
 flowchart LR
@@ -122,7 +122,7 @@ What to read from it:
 
 - **nap-dashboard owns the network model.** Power, fees, regime, OSM overrides and positions are decided once in `scripts/ohmigo_dataset.py`; the site, ohmigo and olh'o'posto all read the result. Nobody else recomputes it.
 - **R2 `proximacentauri` is the only public copy** of the model, the 24 h changes and the usage shards; GitHub Pages carries the site and its `site/data`. If a `publish_r2` job fails, R2 keeps the last upload and ohmigo, olh'o'posto and the site keep reading it. That is safe, but it is one bucket fed by one repo.
-- **The NAP is read three times**: by the collector (every minute and hourly), by nap-dashboard (static feed 4×/day; status unless `NAP_STATUS_SOURCE=archive`), and by ohmigo (status, unless `ARCHIVE_STATUS_URL` is set). The archive's own plan lists "one read of the NAP for all our services" as a goal; it is not true yet.
+- **The NAP is read three times**: by the collector (every minute and hourly), by Postos PT (static feed 4×/day; status unless `NAP_STATUS_SOURCE=archive`), and by ohmigo (status, unless `ARCHIVE_STATUS_URL` is set). The archive's own plan lists "one read of the NAP for all our services" as a goal; it is not true yet.
 - **The collector is a single container by design** (two would write every event twice). While it is down, status history is lost for good, and the consumers fall back to the NAP.
 
 ## 2. Knowledge, pricing and brand
@@ -267,9 +267,9 @@ Times are UTC; the native workflow crons stay only as a late fallback (§5).
 
 What to read from it:
 
-- **The loop carries no photos back.** olh'o'posto publishes photos, nap-dashboard links them into the model, and olh'o'posto's import reads stations from the model without taking any photo.
+- **The loop carries no photos back.** olh'o'posto publishes photos, Postos PT links them into the model, and olh'o'posto's import reads stations from the model without taking any photo.
 - **Only olh'o'posto photos are used.** `charger_photos.py` reads olh'o'posto's API; third-party photos are neither linked nor copied, and Pages serves no `/photos/`.
-- **olh'o'posto is the only writer of photo data.** nap-dashboard only reads. The model carries links (the static link on `pictures.*` with `?v=<photo id>` for a main photo, the Panoramax thumbnail for the others), and the nap site also asks olh'o'posto's station and location JSON live when someone opens one, so a new photo shows in minutes.
+- **olh'o'posto is the only writer of photo data.** Postos PT only reads. The model carries links (the static link on `pictures.*` with `?v=<photo id>` for a main photo, the Panoramax thumbnail for the others), and the nap site also asks olh'o'posto's station and location JSON live when someone opens one, so a new photo shows in minutes.
 - `panoramax.ocarroeletrico.com` is federated in `api.panoramax.xyz` (instance `olhoposto`, metadata harvested only; images stay on our server).
 - **The zone's Hotlink Protection** answers `403` to an image request whose `Referer` is another site, except on `pictures.*` and `panoramax.*`, which a Configuration Rule leaves open so ohmigo's readers, the federated Panoramax viewer (`api.panoramax.xyz`) and other sites' maps can show them ([cloudflare-zone.md](cloudflare-zone.md)). `maptiles.*` stays covered: its sprites load for pages in the zone (the nap site and the olh'o'posto home page), and a local development server gets `403` for them.
 
