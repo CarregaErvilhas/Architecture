@@ -229,6 +229,8 @@ flowchart LR
   STATIC[/"pictures.*: static link per<br/>station, socket and location"/]
   MAINAPI[/"API: main-photos, photos.json"/]
   LIVEAPI[/"API: stations/{id}, locations/{id}<br/>5 min memo, purged on change"/]
+  SITES[/"API: sites<br/>where a photo is missing"/]
+  ASK[/"nap confirmar.json:<br/>open questions"/]
 
   subgraph ND["nap-dashboard"]
     PH(["charger_photos.py<br/>in refresh.yml"])
@@ -248,6 +250,7 @@ flowchart LR
   WK -- on approval / chooseMain --> PIC --> STATIC
   WK --> MAINAPI
   WK --> LIVEAPI
+  WK --> SITES
 
   MAINAPI --> PH
   PH --> MODEL
@@ -257,6 +260,10 @@ flowchart LR
   MODEL -- stations, no photos --> IMP --> D1
   MODEL --> OHMCP
   LIVEAPI -- on opening site/location --> NAPSITE
+  SITES -- trip game --> NAPSITE
+  SITES -- trip game --> OHMCP
+  ASK -- trip game --> OHMCP
+  ASK -- "trip game, points for answers" --> WK
   STATIC --> NAPSITE
   STATIC --> OHMCP
   PANO -- thumbnails --> NAPSITE
@@ -284,12 +291,13 @@ Every published artifact, who writes it, who reads it, how often, and what stops
 | Archive history tables + manifest | AmpereArchive collector | nap `refresh.yml`, `hourly.yml` (DuckDB) | hourly | Versioned by path (`v1/`, as above). nap tests on synthetic data; `anchor_mismatch` must stay 0. |
 | R2 `/chargers.json` (network model) | nap `refresh.yml`, job `publish_r2` | ohmigo, olh'o'posto import, nap site, `healthz.yml` | 4×/day | `pipeline_guard`, `model_parity`, `validate_site`; `publish_r2` re-checks the model before the upload. Consumers check `SCHEMA` (ohmigo) or refuse mass removals (olh'o'posto). |
 | `site/data/*.json` | nap `pages.yml` | nap site | 4×/day | `validate_site`, `model_parity`, `stage_network` |
+| nap `site/data/confirmar.json` (the open questions about chargers) | nap `pages.yml` | nap site (`confirmar.html` and the trip game), olh'o'posto's trip page (browser), its MCP and its points for answers, ohmigo `trip.js` | 4×/day | Each reader checks that it has a list and otherwise goes on without questions: a trip of photos only, no points for an answer. The leads in it (`CNF-…`) need their author's credit wherever they show. No version. **No check across the repos.** |
 | R2 `/data/sites/<xx>.json.gz` | nap `hourly.yml`, job `publish_r2` | nap site (`uso.js`), ohmigo (`usage.js`), `healthz.yml` | hourly | `validate_site` checks the shard hash in Python and `uso.js`. nap's `test_site_history.py` and ohmigo's `test/usage.test.js` assert the same `(id, shard)` vectors. `publish_r2` re-checks the files before the upload. |
 | R2 `/changes.json` | nap `hourly.yml`, job `publish_r2` | nap site, `healthz.yml` | hourly | Same trust filters as the network artifact; `publish_r2` re-checks it before the upload |
 | `nap-static` artifact | nap `refresh.yml` (weekly) | nap `agents.yml` | weekly (Monday) | Workflow artifact handed off on `workflow_run` |
 | olh'o'posto `main-photos`, `photos.json` | olh'o'posto Worker (hourly cron pre-builds `photos.json` in R2 `pictures-staging`, `src/exports.ts`) | nap `charger_photos.py` | `main-photos` on demand; `photos.json` rebuilt hourly on change (D1 fallback if missing) | nap keeps the last copy when the API fails. No version. Hides and removals advance the generation, drop the old R2 object and purge `/api/v1/photos.json` at once; other changes land on the next hourly run |
 | olh'o'posto `stations/{id}`, `locations/{id}` | olh'o'posto Worker | nap site (browser), ohmigo, MCP clients | per request, 5 min memo purged on photo changes | The nap site keeps `sites.json`'s photos on any error and takes only images from `pictures.*` and `panoramax.*`. ohmigo accepts only those two hosts in the model. No version. |
-| olh'o'posto `/api/v1/sites` (one point per station or location, with or without a photo) | olh'o'posto Worker cron, file in R2 `pictures` | olh'o'posto home page map and stats | rebuilt only when its D1 fingerprint changes or the file is missing (checked hourly), and once a day | Served from the last built file with an ETag and a 5 min cache; the object's R2 `customMetadata` carries the homepage photo and site coverage counts (read with `HEAD`). While the file is missing (before the first build, or after it is removed), the first request rebuilds it and the others get `503` with `Retry-After`, a temporary state that clients retry; the next hourly cron also rebuilds a missing file. Because it sits in `pictures`, the same file is also public on `pictures.*` under `_internal/`: not a contract, read the API. No version. |
+| olh'o'posto `/api/v1/sites` (one point per station or location, with or without a photo) | olh'o'posto Worker cron, file in R2 `pictures` | olh'o'posto home page map and stats; the trip game on both sites (browser, and olh'o'posto's MCP straight from R2); ohmigo `trip.js` | rebuilt only when its D1 fingerprint changes or the file is missing (checked hourly), and once a day | Served from the last built file with an ETag and a 5 min cache; the object's R2 `customMetadata` carries the homepage photo and site coverage counts (read with `HEAD`). While the file is missing (before the first build, or after it is removed), the first request rebuilds it and the others get `503` with `Retry-After`, a temporary state that clients retry; the next hourly cron also rebuilds a missing file. Because it sits in `pictures`, the same file is also public on `pictures.*` under `_internal/`: not a contract, read the API. No version. |
 | `pictures.*/<id>.jpg` | olh'o'posto Worker (on approval) | anyone: OSM, apps, nap (linked, not copied), ohmigo | on approval | Moderation; cache purge on change. Out of the zone's Hotlink Protection |
 | CEME `/v1` | CEME-v2 `api` | CEME web pages, ohmigo | per request | ohmigo cache, quota and breaker. **No contract test between the two repos.** |
 | CEME `PROMOS` network labels | CEME-v2 seed | ohmigo `promos.js` via `offers/networks.json` | per deploy | Runtime only: ohmigo's `/healthz` turns `degraded` when a promotion's label is missing from `networks.json` (`promoNetworksUnknown` with the token). No CI check across the two repos. |
@@ -297,6 +305,7 @@ Every published artifact, who writes it, who reads it, how often, and what stops
 | `offers/custofinal.json` | ohmigo `offers.yml` | ohmigo | weekly | PR reviewed by a person; required `test` check |
 | Basemap `portugal-*.pmtiles` + `current.json`, glyphs, sprites | nap `basemap-tiles.yml` | nap site ("detailed map"), olh'o'posto home page map | monthly | `current.json` pointer, range and CORS check after upload. `current.json` also names the nap site's power-grid overlay (`power`, `power-*.pmtiles`, built by the same workflow from Geofabrik's extract); each job rewrites only its own keys, and olh'o'posto reads only `pmtiles`. Both sites read `fonts/` and `sprites/v4/` by path and render with MapLibre GL, pmtiles and `@protomaps/basemaps`: nap pins committed copies by SHA-256, olh'o'posto takes them as npm `devDependencies` bumped by Dependabot. A new tile schema, sprite version or style major has to land in `basemap-tiles.yml` and both sites together. **No check across the repos.** |
 | D1 `stations`, `evses` | olh'o'posto import (also the sites to confirm, from the model's `toConfirm`) | olh'o'posto Worker | hourly (no-op when unchanged), and right after a `refresh.yml` that changed the model | `generatedAt` skip, mass-missing brakes for the stations and, apart, for the sites to confirm (limits in olh'o'posto `worker/scripts/lib/stations.ts` and `lib/construction.ts`), never deletes. An absent `toConfirm` keeps the last list |
+| Trip game: engine `volta.js`, page `volta-ui.js` and `volta.css` | `Brand`, tagged `vX.Y.Z` | nap site, olh'o'posto (page and MCP), ohmigo (MCP, the engine only), as the pinned `brand/` submodule | per Brand release, bumped weekly by Dependabot | `Brand/check.py` (part `volta`) + `SHA256SUMS`, and its own tests. The engine reads the two files above by position and field name, so a format change in either lands in `Brand` first. |
 | Group page text and order, mascots, `install.js`, font | `Brand` (`group.json` and files), tagged `vX.Y.Z` | the six sites, as a pinned `brand/` submodule | per Brand release, bumped weekly by Dependabot | `Brand/check.py` + `SHA256SUMS`; each site's CI runs `brand/check.py --against` on the files it serves. |
 
 ## 5. Schedules: every cron and timer that moves data
