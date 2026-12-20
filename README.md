@@ -1,6 +1,6 @@
 # Architecture of the O Carro Elétrico group
 
-Nine repositories — seven product and service repositories plus two shared repositories (**Brand** and **Architecture**), grouped by `_OCE` as git submodules. This repo is the one place that describes how they fit together. Each project documents only its own part and links here.
+Ten repositories — eight product and service repositories plus two shared repositories (**Brand** and **Architecture**), grouped by `_OCE` as git submodules. This repo is the one place that describes how they fit together. Each project documents only its own part and links here.
 
 | File | What it answers |
 | --- | --- |
@@ -10,7 +10,7 @@ Nine repositories — seven product and service repositories plus two shared rep
 | [Docs/cloudflare-zone.md](Docs/cloudflare-zone.md) | The zone-wide Cloudflare rules, what each is for and who depends on it |
 | [Docs/hubs.md](Docs/hubs.md) | How charging sites are grouped into station areas |
 
-## The nine repositories in one line each
+## The ten repositories in one line each
 
 | Repository | What it is | Runs on |
 | --- | --- | --- |
@@ -21,10 +21,11 @@ Nine repositories — seven product and service repositories plus two shared rep
 | **OlhaOPosto** (olh'o'posto) | Community photos of chargers, with static links by official id; own Panoramax instance | Cloudflare Worker + D1 + KV + R2, Zerops (Panoramax) |
 | **voltaria** (`Voltaria`) | Agent Skills about EV rules in Portugal, the single source of that text | GitHub (submodule + releases), Pages |
 | **OCarroEletrico** | `ocarroeletrico.com`: Voltaria rewritten for drivers; also hosts the shared CI workflows | GitHub Pages + Actions |
+| **CaboSolto** (*Caça aos Postos*) | `cabosolto.ocarroeletrico.com`: standalone trip-game site and shared `volta.js` engine (pinned as `cabosolto/` by MCP servers) | GitHub Pages + Actions (`vX.Y.Z` tags + Dependabot) |
 | **Brand** (shared) | Brand guides (`VOZ`, `MASCOTES`, `NOMES`, `DESIGN`) and shared kit (`group.json`, mascots, `install.js`, Nunito) consumed as a pinned `brand/` submodule | GitHub (`vX.Y.Z` tags + Dependabot) |
 | **Architecture** (shared) | Cross-project data dependencies, infrastructure overview, Zerops/Cloudflare runbooks and hubs spec (this repo) | GitHub |
 
-`_OCE` is the umbrella repository that tracks all nine repositories' `main` branches as git submodules.
+`_OCE` is the umbrella repository that tracks all ten repositories' `main` branches as git submodules.
 
 ## How to keep this repo true
 
