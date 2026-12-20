@@ -69,6 +69,7 @@ Cron times are UTC. The native `schedule` crons of the dispatched workflows stay
 | `ocarroeletrico.com` | The site for drivers (from Voltaria) | GitHub Pages (OCarroEletrico) | `pages.yml`: push to `main` and every Monday |
 | `voltaria.ocarroeletrico.com` | What Voltaria is, how to use it | GitHub Pages (Voltaria) | `pages.yml`: push to `main` |
 | `postos.ocarroeletrico.com` | NAP dashboard pages and `site/data` (the old `nap.` host redirects here) | GitHub Pages (nap-dashboard) | `pages.yml`, triggered by `refresh.yml` and by pushes |
+| `cabosolto.ocarroeletrico.com` | Cabo Solto (*Caça aos Postos*) standalone trip-game site (PT at `/`, EN at `/en/`) | GitHub Pages (CaboSolto) | `pages.yml`: push to `main` |
 | `ceme.ocarroeletrico.com` | CEME simulator and `/v1` API | Zerops `CEME` → `api` | Zerops webhook on push to `main` |
 | OMIE statistics domain (separate zone) | `/omie` page, same `api` service picked by `Host` | Zerops `CEME` → `api` | same |
 | `ohmigo.ocarroeletrico.com` | MCP server at `/mcp`, landing and legal pages | Zerops `ohmigo-mcp` → `mcp` | Zerops webhook on push to `main` |
