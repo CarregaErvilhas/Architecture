@@ -10,9 +10,9 @@ No IDs, IPs or account names live here on purpose. Look them up in the Zerops an
 flowchart TB
   subgraph GH["GitHub"]
     direction TB
-    REPOS[("10 repos: _OCE + 9 submodules<br/>8 public, _OCE and AmpereArchive private")]
+    REPOS[("12 repos: _OCE + 11 submodules<br/>10 public, _OCE and AmpereArchive private")]
     GHA(["Actions<br/>CI, shared workflows, pipelines,<br/>scrapes, imports, submodule sync"])
-    PAGES(["Pages<br/>ocarroeletrico.com, voltaria.*, postos.*"])
+    PAGES(["Pages<br/>ocarroeletrico.com, renovaveis.net, voltaria.*, postos.*"])
   end
 
   subgraph ZE["Zerops (4 projects, Lightweight, 1 region)"]
@@ -67,6 +67,7 @@ Cron times are UTC. The native `schedule` crons of the dispatched workflows stay
 | Host | What it serves | Runs on | Deployed by |
 | --- | --- | --- | --- |
 | `ocarroeletrico.com` | The site for drivers (from Voltaria) | GitHub Pages (OCarroEletrico) | `pages.yml`: push to `main` and every Monday |
+| `renovaveis.net` (separate zone; `www` redirects here) | Renováveis, the site about renewable energy (from Voltaria; PT at `/`, EN at `/en/`) | GitHub Pages (Renovaveis) | `pages.yml`: push to `main` and every Monday |
 | `voltaria.ocarroeletrico.com` | What Voltaria is, how to use it | GitHub Pages (Voltaria) | `pages.yml`: push to `main` |
 | `postos.ocarroeletrico.com` | NAP dashboard pages and `site/data` (the old `nap.` host redirects here) | GitHub Pages (nap-dashboard) | `pages.yml`, triggered by `refresh.yml` and by pushes |
 | `cabosolto.ocarroeletrico.com` | Cabo Solto (*Caça aos Postos*) standalone trip-game site (PT at `/`, EN at `/en/`) | GitHub Pages (CaboSolto) | `pages.yml`: push to `main` |
@@ -157,9 +158,11 @@ Public repos run Actions minutes for free; AmpereArchive is private and only run
 | OCarroEletrico | `checks.yml`, `dco.yml`, `links.yml` | PRs; weekly | Page checks against the skills; DCO; link check | none |
 | OCarroEletrico | `indexnow.yml`, `dco-check.yml`, `cla.yml` | `workflow_call` only | The shared copies the other repos call by SHA. The DCO script always comes from this repo, never from the caller's PR | none of their own; CLA callers pass theirs |
 | OCarroEletrico | `pages.yml` | push + Monday | Build the site (dated facts follow the calendar) + IndexNow | GitHub OIDC (`pages: write`) |
+| Renovaveis | `checks.yml`, `dco.yml`, `links.yml` | PRs; weekly | Page checks against the skills; DCO via the shared workflow; link report | none |
+| Renovaveis | `pages.yml` | push + Monday | Build the site (dated facts follow the calendar) + IndexNow | GitHub OIDC (`pages: write`) |
 | Brand | `checks.yml`, `dco.yml` | push, PRs | `check.py` + `SHA256SUMS`; DCO via the shared workflow | none |
 | Architecture | `dco.yml` | PRs | DCO via the shared workflow | none |
-| `_OCE` | `update-submodules.yml` | daily (`17 4 * * *`) | Bumps all 9 submodule pointers to `main` HEAD | `OCE_APP` |
+| `_OCE` | `update-submodules.yml` | daily (`17 4 * * *`) | Bumps all 11 submodule pointers to `main` HEAD | `OCE_APP` |
 | `_OCE` | `sentinel.yml` | push, PRs, weekly (`17 5 * * 1`) | Cross-repo contract checks | `OCE_APP` (read) |
 | AmpereArchive | `ci.yml` | push, PRs | `npm test` | none |
 
@@ -188,11 +191,13 @@ flowchart LR
     CE["CEME<br/>CLA + brand/"]
     OOP["OlhaOPosto<br/>DCO + brand/"]
     OC["OCarroEletrico<br/>DCO + IndexNow + brand/ + voltaria/"]
+    RE["Renovaveis<br/>DCO + IndexNow + brand/ + voltaria/"]
     AA["AmpereArchive (private)<br/>DCO (manual) + ci.yml"]
   end
 
   SHCI -- dco-check.yml@SHA --> ND
   SHCI -- dco-check.yml@SHA --> OOP
+  SHCI -- dco-check.yml@SHA --> RE
   SHCI -- dco-check.yml@SHA --> VO
   SHCI -- dco-check.yml@SHA --> BR
   SHCI -- dco-check.yml@SHA --> ARCH
@@ -200,6 +205,7 @@ flowchart LR
   SHCI -- cla.yml@SHA --> CE
   SHCI -- indexnow.yml@SHA --> ND
   SHCI -- indexnow.yml@SHA --> VO
+  SHCI -- indexnow.yml@SHA --> RE
 
   BR -- Dependabot weekly --> ND
   BR -- Dependabot weekly --> OH
@@ -207,9 +213,11 @@ flowchart LR
   BR -- Dependabot weekly --> OOP
   BR -- Dependabot weekly --> OC
   BR -- Dependabot weekly --> VO
+  BR -- Dependabot weekly --> RE
 
   VO -- Dependabot weekly --> OH
   VO -- Dependabot weekly --> OC
+  VO -- Dependabot weekly --> RE
 
   PAPP -- "isolated publish job<br/>(report Mon 06:00)" --> ND
   OAPP -- "PR only, human merge<br/>(Mon 07:00)" --> OH
