@@ -19,7 +19,7 @@ Every commit must carry a `Signed-off-by` line (`git commit -s`), certifying the
 git commit -s -m "docs: update data dependencies for hourly feed"
 ```
 
-The name and email must match the commit author. CI (`dco.yml`) rejects PRs with unsigned commits.
+The name and email must match the commit author. CI (`dco.yml`) rejects PRs with unsigned non-merge commits (Dependabot PRs are skipped).
 
 ## Licence
 
@@ -27,4 +27,4 @@ All documentation in this repository is licensed under [CC BY 4.0](LICENSE).
 
 ## Review
 
-All changes go through a PR reviewed by CODEOWNERS. Merges into `main` are squash or rebase only.
+All changes go through a PR reviewed by [CODEOWNERS](.github/CODEOWNERS). Merges into `main` are squash or rebase only.
