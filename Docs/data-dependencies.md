@@ -1,6 +1,6 @@
 # Data dependencies
 
-How data moves between the nine repositories of the O Carro Elétrico group (seven product/service repositories plus `Brand` and `Architecture`, grouped by `_OCE`). The nodes that matter are the **published artifacts** (files and APIs other projects read), not the repos: a change to one of them is a cross-project change.
+How data moves between the eleven repositories of the O Carro Elétrico group (nine product/service repositories plus `Brand` and `Architecture`, grouped by `_OCE`). The nodes that matter are the **published artifacts** (files and APIs other projects read), not the repos: a change to one of them is a cross-project change.
 
 Three diagrams, one per data family, then the contract table that every diagram edge refers to. Diagrams are Mermaid flowcharts in UML component style: rounded boxes are services or jobs, cylinders are stores, parallelograms are published artifacts, dashed edges are optional or fallback reads.
 
@@ -167,6 +167,9 @@ flowchart LR
   subgraph OC["OCarroEletrico"]
     BUILD(["pages.yml"])
   end
+  subgraph RE["Renovaveis"]
+    RBUILD(["pages.yml"])
+  end
   OTHER(["nap-dashboard & OlhaOPosto<br/>sites"])
 
   LAW -. authors rewrite .-> SK
@@ -179,9 +182,12 @@ flowchart LR
   KN -- git submodule, Dependabot weekly --> MCP
   SK -- git submodule, Dependabot weekly --> BUILD
   KN -- "{{factos}} at build" --> BUILD
+  SK -- git submodule, Dependabot weekly --> RBUILD
+  KN -- "{{factos}} at build" --> RBUILD
 
   KIT -- brand/ submodule, Dependabot weekly --> VSITE
   KIT -- brand/ submodule, Dependabot weekly --> BUILD
+  KIT -- brand/ submodule, Dependabot weekly --> RBUILD
   KIT -- brand/ submodule, Dependabot weekly --> MCP
   KIT -- brand/ submodule, Dependabot weekly --> CWEB
   KIT -- brand/ submodule, Dependabot weekly --> OTHER
@@ -198,6 +204,7 @@ flowchart LR
   BLOG --> SCR
   SCR -- "Mon 07:00 (GitHub cron)" --> OFF --> MCP
   CRON(["GitHub schedule"]) -- "Mon 05:17, and on push" --> BUILD
+  CRON -- "Mon 05:37, and on push" --> RBUILD
 ```
 
 What to read from it:
@@ -205,7 +212,7 @@ What to read from it:
 - **CEME-v2 owns energy-price math** (TAR, OMIE, time zones, VAT). ohmigo calls `/v1/simulate`, `/v1/tariffs` and `/v1/promos` and never recomputes.
 - **Voltaria and Brand are consumed as pinned submodules.** Dependabot bumps each consumer weekly to the newest `vX.Y.Z` tag (not the tip of `main`), so an untagged commit never reaches consumers.
 - **A Voltaria skill is found by name, never by path.** The area folder is only where it lives, so moving a skill to another area breaks nobody. Renaming a skill is a major.
-- **Each site lists the Voltaria skills it publishes**, in its own repo (`GROUPS` in OCarroEletrico `scripts/oce.py`). Voltaria carries no per-site flags. A skill a site hasn't decided on is a warning there, not a failure, and a new site follows the same pattern.
+- **Each site lists the Voltaria skills it publishes**, in its own repo (`GROUPS` in OCarroEletrico `scripts/oce.py` and in Renovaveis `scripts/core.py`). Voltaria carries no per-site flags. A skill a site hasn't decided on is a warning there, not a failure, and a new site follows the same pattern.
 - **One implicit contract crosses repos with no check**: a CEME promotion's `network` label (CEME-v2 `PROMOS`) must exist in ohmigo's `offers/networks.json`, or it silently matches nothing.
 
 ## 3. Photos
@@ -311,7 +318,7 @@ Every published artifact, who writes it, who reads it, how often, and what stops
 | `pictures.*/<id>.jpg` | olh'o'posto Worker (on approval) | anyone: OSM, apps, nap (linked, not copied), ohmigo | on approval | Moderation; cache purge on change. Out of the zone's Hotlink Protection |
 | CEME `/v1` | CEME-v2 `api` | CEME web pages, ohmigo | per request | ohmigo cache, quota and breaker. **No contract test between the two repos.** |
 | CEME `PROMOS` network labels | CEME-v2 seed | ohmigo `promos.js` via `offers/networks.json` | per deploy | Runtime only: ohmigo's `/healthz` turns `degraded` when a promotion's label is missing from `networks.json` (`promoNetworksUnknown` with the token). No CI check across the two repos. |
-| Voltaria skills + `knowledge/` | Voltaria | ohmigo (submodule), OCarroEletrico (submodule, `sourceSha`), plugin branch | per release (`vX.Y.Z`) | Semver on Voltaria. Dependabot bumps each consumer's submodule weekly to the newest `vX.Y.Z` tag; untagged commits never reach them. |
+| Voltaria skills + `knowledge/` | Voltaria | ohmigo (submodule), OCarroEletrico and Renovaveis (submodule, `sourceSha`), plugin branch | per release (`vX.Y.Z`) | Semver on Voltaria. Dependabot bumps each consumer's submodule weekly to the newest `vX.Y.Z` tag; untagged commits never reach them. |
 | `offers/custofinal.json` | ohmigo `offers.yml` | ohmigo | weekly | PR reviewed by a person; required `test` check |
 | Basemap `portugal-*.pmtiles` + `current.json`, glyphs, sprites | nap `basemap-tiles.yml` | nap site ("detailed map"), olh'o'posto home page map | monthly | `current.json` pointer, range and CORS check after upload. `current.json` also names the nap site's power-grid overlay (`power`, `power-*.pmtiles`, built by the same workflow from Geofabrik's extract); each job rewrites only its own keys, and olh'o'posto reads only `pmtiles`. Both sites read `fonts/` and `sprites/v4/` by path and render with MapLibre GL, pmtiles and `@protomaps/basemaps`: nap pins committed copies by SHA-256, olh'o'posto takes them as npm `devDependencies` bumped by Dependabot. A new tile schema, sprite version or style major has to land in `basemap-tiles.yml` and both sites together. **No check across the repos.** |
 | D1 `stations`, `evses` | olh'o'posto import (also the sites to confirm, from the model's `toConfirm`) | olh'o'posto Worker | hourly (no-op when unchanged), and right after a `refresh.yml` that changed the model | `generatedAt` skip, mass-missing brakes for the stations and, apart, for the sites to confirm (limits in olh'o'posto `worker/scripts/lib/stations.ts` and `lib/construction.ts`), never deletes. An absent `toConfirm` keeps the last list |
@@ -338,7 +345,9 @@ What runs on its own, on each platform, and what it reads and writes. All times 
 | ohmigo-mcp | `offers.yml` | `0 7 * * 1` | the community price blog | a PR changing `offers/custofinal.json` (a person merges) |
 | OCarroEletrico | `pages.yml` | `17 5 * * 1` (and on push) | Voltaria submodule, `incentives.json` dated by build day | ocarroeletrico.com |
 | OCarroEletrico | `links.yml` | `41 6 * * 1` | every external link in the site | a failed run when a link breaks |
-| `_OCE` | `update-submodules.yml` | `17 4 * * *` | `main` HEAD of all 9 submodules | moves submodule pointers and pushes `_OCE` `main` via `OCE_APP` |
+| Renovaveis | `pages.yml` | `37 5 * * 1` (and on push) | Voltaria submodule, `incentives.json` dated by build day | renovaveis.net; IndexNow on push |
+| Renovaveis | `links.yml` | `53 6 * * 1` | every link in the site | a list of the external links that did not answer; a failed run only when an internal link breaks |
+| `_OCE` | `update-submodules.yml` | `17 4 * * *` | `main` HEAD of all 11 submodules | moves submodule pointers and pushes `_OCE` `main` via `OCE_APP` |
 | `_OCE` | `sentinel.yml` | `17 5 * * 1` (and on push, PRs) | `main` of the submodules | a failed run when a cross-repo contract breaks |
 
 Voltaria moves no data on a schedule: its site deploys on push, and a `vX.Y.Z` tag builds the release and the `plugin` branch. Its only cron is the weekly link check (`links.yml`), which writes nothing.
@@ -376,7 +385,7 @@ R2 lifecycle and retention: `ampere-archive` expires `raw/` after 7 days and has
 
 - **The day's data arrives four times, OSM edits sooner.** `refresh.yml` data runs start four times a day, and `osm-watch.yml` asks for an extra OSM build when the PT OSM changes. Each data run uploads `chargers.json` to R2 and dispatches `pages.yml`. The olh'o'posto import (`:23`) and ohmigo's hourly check pick up the new model within the next hour.
 - **Every hour**, in order: `:07` nap `hourly.yml`, `:17` Panoramax `db refresh` and the olh'o'posto Worker's hourly cron (`refreshSites`/`refreshExports`), `:23` olh'o'posto import. `hourly.yml` writes straight to R2 and does not touch Pages; each of its two products goes out on its own, so a fresh `changes.json` doesn't mean fresh shards. A gate job skips a run when both are recent enough.
-- **Every Monday**: `04:13` Voltaria link check, `05:17` ocarroeletrico.com rebuild and `_OCE` sentinel, `06:00` nap weekly report (then the agent), `06:41` link check, `07:00` offers scrape.
+- **Every Monday**: `04:13` Voltaria link check, `05:17` ocarroeletrico.com rebuild and `_OCE` sentinel, `05:37` renovaveis.net rebuild, `06:00` nap weekly report (then the agent), `06:41` ocarroeletrico.com link check, `06:53` renovaveis.net link check, `07:00` offers scrape.
 - **Shared writers are few and known.** D1 has two scheduled writers, the hourly import and the Worker's 6-hour cron, and both run station merges through the same `src/merge.ts`. Users write it too, through the Worker. Panoramax's Postgres has three writers: the API, the picture worker and the hourly `db refresh`, which rewrites the low-zoom grid table. nap's Pages site has one writer, `pages.yml`, whose `pages` concurrency group queues deploys instead of cancelling them.
 - **The collector is the only clock that never stops.** A missed minute is a gap in the history, which `polls` records. Every other job catches up on its next run.
 
