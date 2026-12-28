@@ -163,7 +163,7 @@ Public repos run Actions minutes for free; AmpereArchive is private and only run
 | Architecture | `dco.yml` | PRs | DCO via the shared workflow | none |
 | `.github` | `indexnow.yml`, `dco-check.yml`, `cla.yml` | `workflow_call` only | The shared copies the other repos call by SHA. The DCO script always comes from this repo, never from the caller's PR | none of their own; CLA callers pass theirs |
 | `.github` | `checks.yml`, `dco.yml` | push, PRs | Tests of the shared scripts; DCO | none |
-| `_OCE` | `update-submodules.yml` | daily (`17 4 * * *`) | Bumps all 11 submodule pointers to `main` HEAD | `OCE_APP` |
+| `_OCE` | `update-submodules.yml` | daily (`17 4 * * *`) | Bumps every submodule pointer to `main` HEAD | `OCE_APP` |
 | `_OCE` | `sentinel.yml` | push, PRs, weekly (`17 5 * * 1`) | Cross-repo contract checks | `OCE_APP` (read) |
 | AmpereArchive | `ci.yml` | push, PRs | `npm test` | none |
 
@@ -228,6 +228,7 @@ flowchart LR
   OCE -. tracks .-> BR
   OCE -. tracks .-> VO
   OCE -. tracks .-> ARCH
+  OCE -. tracks .-> SHCI
 ```
 
 Every cron on every platform (Actions, the Zerops crontab and in-process timers, the Worker's cron trigger), with what it reads and writes, is in `data-dependencies.md` §5.

@@ -1,6 +1,6 @@
 # Architecture of the O Carro Elétrico group
 
-Twelve repositories: nine product and service repositories plus three shared ones (**Brand**, **Architecture** and **.github**). `_OCE` groups all but `.github` as git submodules. This repo is the one place that describes how they fit together. Each project documents only its own part and links here.
+Twelve repositories: nine product and service repositories plus three shared ones (**Brand**, **Architecture** and **.github**), grouped by `_OCE` as git submodules. This repo is the one place that describes how they fit together. Each project documents only its own part and links here.
 
 | File | What it answers |
 | --- | --- |
@@ -27,7 +27,7 @@ Twelve repositories: nine product and service repositories plus three shared one
 | **Architecture** (shared) | Cross-project data dependencies, infrastructure overview, Zerops/Cloudflare runbooks and hubs spec (this repo) | GitHub |
 | **.github** (shared) | Shared CI: the DCO, CLA and IndexNow workflows the other repos call by SHA | GitHub Actions (`vX.Y.Z` tags + Dependabot) |
 
-`_OCE` is the umbrella repository that tracks the `main` branches of the other eleven repositories as git submodules. `.github` isn't one of them.
+`_OCE` is the umbrella repository that tracks all twelve repositories' `main` branches as git submodules. `.github` is in its `shared-ci/` folder, because `_OCE` has a `.github` of its own.
 
 ## How to keep this repo true
 
