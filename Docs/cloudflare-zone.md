@@ -24,6 +24,8 @@ The second zone (CEME's OMIE statistics domain) has its own settings and isn't c
 
 **AI Crawler and Agent access policies** (*Security → Settings*, *Bot traffic*) apply to every proxied host, `/mcp` and `/dados*` included. Keep *Search* and *Agent* on *Allow*: *Agent* covers the assistants that open a page or a file because someone asked (`ChatGPT-User`, `Claude-User`). Only *Training* can be blocked, and it also catches crawlers that do both training and search, so check first that no search engine you want is among them.
 
+**`robots.txt` never disallows a path that assistants or our own pages call**, such as `/mcp` or CEME's `/v1/`. Assistants call `/mcp` as `Claude-User` or `ChatGPT-User`, so AI Crawl Control lists each call as a violation, and its *Enforce robots.txt* could turn the rule into a block. A search engine that can't call the API a page uses sees the page without its data. To keep something out of search results, send `X-Robots-Tag: noindex` instead.
+
 ## Rate limiting: the only rule
 
 The Free plan allows **one** rate limiting rule, and it's taken: a flood guard for ohmigo's MCP server.

@@ -27,7 +27,7 @@ flowchart TB
     direction TB
     DNS(["DNS + Proxy + Full Strict TLS"])
     WAF(["WAF custom rules, 6 cache rules,<br/>1 rate-limit rule (/mcp), Access, Turnstile"])
-    WK(["Worker olhaoposto<br/>6 rate-limit bindings + crons every 6 h at :00<br/>and hourly at :17 (map sites)"])
+    WK(["Worker olhaoposto<br/>7 rate-limit bindings + crons every 6 h at :00<br/>and hourly at :17 (map sites)"])
     WD(["Worker gh-dispatch<br/>cron 0,7,15,22,23,30,37,45,49,52, no route"])
     D1KV[("D1 pictures (EU) + KV olhaoposto-oauth")]
     R2[("R2: ampere-archive, pictures,<br/>pictures-staging, panoramax, basemap,<br/>proximacentauri, entropy-of-the-map")]
