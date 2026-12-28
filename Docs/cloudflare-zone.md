@@ -10,7 +10,7 @@ This file says what each rule is for and who depends on it. The dashboard owns t
 - **Minimum TLS** for the zone is 1.2, with 1.3 on.
 - The **R2 custom domains** (`pictures.*`, `maptiles.*`, `proximacentauri.*` and AmpereArchive's host) require **TLS 1.3**. Older clients can't connect to them. The setting is per custom domain, not the zone's. `proximacentauri.*` is the only public copy of Postos PT's network model, 24 h changes and usage shards, so the nap site, ohmigo and the olh'o'posto import all depend on it.
 - Cloudflare adds **HSTS** with `includeSubDomains` and preload, so every subdomain is committed to HTTPS.
-- One Configuration Rule: Hotlink Protection off on five hosts (below). If a Zerops certificate stops being issued because of the HTTPS redirect, the fix is a redirect rule, not a second Configuration Rule ([zerops-exposure.md](zerops-exposure.md)).
+- Two Configuration Rules: Hotlink Protection off on five hosts, and Browser Integrity Check off on the public data and APIs (both below). They share one ruleset: add or edit a single rule, never write the whole ruleset. If a Zerops certificate stops being issued because of the HTTPS redirect, the fix is a redirect rule, not another Configuration Rule ([zerops-exposure.md](zerops-exposure.md)).
 
 The second zone (CEME's OMIE statistics domain) has its own settings and isn't covered here.
 
@@ -19,6 +19,16 @@ The second zone (CEME's OMIE statistics domain) has its own settings and isn't c
 **Hotlink Protection is on** for the zone: a request for a `.gif`, `.ico`, `.jpg`, `.jpeg` or `.png` whose `Referer` is a site outside the zone gets `403` on a proxied host (`maptiles.*`, for one). Other images (WebP, SVG) and paths under a `hotlink-ok` folder are not covered. No `Referer`, or one from the zone, gets the image. `postos.*` is on GitHub Pages, not proxied, so it is not covered.
 
 **Except `pictures.*`, `panoramax.*`, `ohmigo.*`, `olhaoposto.*` and `ceme.*`**, through a Configuration Rule that turns it off for those hosts. olh'o'posto's static links and Panoramax thumbnails are meant for any app or map: the nap site, ohmigo (an assistant shows them on its own domain), the federated Panoramax viewer (`api.panoramax.xyz`) and other sites' web maps load them in a browser. The other three are there for their icons: assistants, search results and in-app browsers load them from their own domain (ohmigo gives assistants `icon-512.png` as its icon). Without the rule they all get `403`. Check: `curl -e https://claude.ai/` answers `200` on `ohmigo.*/icon-512.png`, `olhaoposto.*/icon-192.png` and `ceme.*/favicon.ico`, and `403` on `maptiles.*/sprites/v4/light@2x.png`, which isn't in the rule.
+
+**Browser Integrity Check is on** for the zone: it answers `403` to clients whose headers look like a bad bot's, and the default User-Agent of Python's `urllib` (`Python-urllib/3.x`) is one of them.
+
+**Except on the public data and APIs**, through a second Configuration Rule that turns it off there, since scripts are welcome on them:
+
+- every path of `proximacentauri.*`, `pictures.*`, `maptiles.*`, `panoramax.*` and AmpereArchive's host;
+- `ohmigo.*`: `/mcp` and every path starting with `/dados`;
+- `olhaoposto.*`: `/mcp` and `/api/*`.
+
+It stays on everywhere else, CEME's `/v1/` included. A new public API or data path needs adding to the rule. The WAF custom rules and the rate limiting rule still apply on these paths. Check: `curl -A "Python-urllib/3.13"` answers `200` on `proximacentauri.*/changes.json` and `ohmigo.*/dados.json`, and `403` on `ohmigo.*/`.
 
 *Email Address Obfuscation*, *Rocket Loader* and Bot Fight Mode are off. A feature that injects scripts into pages can be blocked by a service's Content Security Policy: check the pages of every proxied service before turning one on.
 
@@ -55,7 +65,7 @@ DDoS protection is in front of everything proxied.
 Before adding a rule on these hosts:
 
 - **Don't narrow the CORS of the `proximacentauri` bucket.** Cloudflare normally caches one copy per `Origin`, but on this host every `Origin` shares the same copy, so `postos.*` can get the copy that ohmigo or the olh'o'posto import fetched without one. With a list of origins in the bucket, that copy can arrive without the header, or with another site's, and the browser refuses it. CORS doesn't stop a script anyway. Check: ask for the same file with four or five made-up `Origin` values in a row; after the first ones, each new `Origin` gets a `HIT`. One pair isn't enough: a cold cache can answer `MISS` twice.
-- **Don't block default User-Agents** (`curl`, `node`, `Python-urllib`). The guide's examples, a local ohmigo and its evals arrive with them, and a scraper only has to change the header.
+- **Don't block default User-Agents** (`curl`, `node`, `Python-urllib`). The guide's examples, a local ohmigo and its evals arrive with them, and a scraper only has to change the header. Browser Integrity Check blocks the last one, so a Configuration Rule turns it off here (above).
 - **Don't challenge hosting networks.** Our GitHub Actions jobs come from them, and so can an assistant opening a file for someone. Neither can solve a challenge.
 - **The network data is also served outside this zone**, in the site's own JSON (`postos.*/data/`, GitHub Pages), though the usage shards and 24 h changes aren't. No rule here covers that copy.
 
