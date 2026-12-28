@@ -10,15 +10,15 @@ This file says what each rule is for and who depends on it. The dashboard owns t
 - **Minimum TLS** for the zone is 1.2, with 1.3 on.
 - The **R2 custom domains** (`pictures.*`, `maptiles.*`, `proximacentauri.*` and AmpereArchive's host) require **TLS 1.3**. Older clients can't connect to them. The setting is per custom domain, not the zone's. `proximacentauri.*` is the only public copy of Postos PT's network model, 24 h changes and usage shards, so the nap site, ohmigo and the olh'o'posto import all depend on it.
 - Cloudflare adds **HSTS** with `includeSubDomains` and preload, so every subdomain is committed to HTTPS.
-- One Configuration Rule: Hotlink Protection off on `pictures.*` and `panoramax.*` (below). If a Zerops certificate stops being issued because of the HTTPS redirect, the fix is a redirect rule, not a second Configuration Rule ([zerops-exposure.md](zerops-exposure.md)).
+- One Configuration Rule: Hotlink Protection off on five hosts (below). If a Zerops certificate stops being issued because of the HTTPS redirect, the fix is a redirect rule, not a second Configuration Rule ([zerops-exposure.md](zerops-exposure.md)).
 
 The second zone (CEME's OMIE statistics domain) has its own settings and isn't covered here.
 
 ## Page features
 
-**Hotlink Protection is on** for the zone: a request for a `.gif`, `.ico`, `.jpg`, `.jpeg` or `.png` whose `Referer` is a site outside the zone gets `403` on a proxied host (`olhaoposto.*`, for one). Other images (WebP, SVG) and paths under a `hotlink-ok` folder are not covered. No `Referer`, or one from the zone, gets the image. `postos.*` is on GitHub Pages, not proxied, so it is not covered.
+**Hotlink Protection is on** for the zone: a request for a `.gif`, `.ico`, `.jpg`, `.jpeg` or `.png` whose `Referer` is a site outside the zone gets `403` on a proxied host (`maptiles.*`, for one). Other images (WebP, SVG) and paths under a `hotlink-ok` folder are not covered. No `Referer`, or one from the zone, gets the image. `postos.*` is on GitHub Pages, not proxied, so it is not covered.
 
-**Except `pictures.*` and `panoramax.*`**, through a Configuration Rule that turns it off for those two hosts. olh'o'posto's static links and Panoramax thumbnails are meant for any app or map: the nap site, ohmigo (an assistant shows them on its own domain), the federated Panoramax viewer (`api.panoramax.xyz`) and other sites' web maps load them in a browser. Without the rule they get `403` there. Check: `curl -e https://example.com/` on a static link answers `200`, on `olhaoposto.*/icon-192.png` `403`.
+**Except `pictures.*`, `panoramax.*`, `ohmigo.*`, `olhaoposto.*` and `ceme.*`**, through a Configuration Rule that turns it off for those hosts. olh'o'posto's static links and Panoramax thumbnails are meant for any app or map: the nap site, ohmigo (an assistant shows them on its own domain), the federated Panoramax viewer (`api.panoramax.xyz`) and other sites' web maps load them in a browser. The other three are there for their icons: assistants, search results and in-app browsers load them from their own domain (ohmigo gives assistants `icon-512.png` as its icon). Without the rule they all get `403`. Check: `curl -e https://claude.ai/` answers `200` on `ohmigo.*/icon-512.png`, `olhaoposto.*/icon-192.png` and `ceme.*/favicon.ico`, and `403` on `maptiles.*/sprites/v4/light@2x.png`, which isn't in the rule.
 
 *Email Address Obfuscation*, *Rocket Loader* and Bot Fight Mode are off. A feature that injects scripts into pages can be blocked by a service's Content Security Policy: check the pages of every proxied service before turning one on.
 
