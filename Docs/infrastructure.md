@@ -149,12 +149,13 @@ Public repos run Actions minutes for free; AmpereArchive is private and only run
 | nap-dashboard | `agents.yml` | after the weekly report | Anomaly agent (a model with a shell) on its own runner; auto-commits `Agents-outputs/*` (only `scripts/anomalias_check.py` stays in the artifact for review) | `OPENCODE_API_KEY`, Push App |
 | nap-dashboard | `pr-checks.yml`, `dco.yml` | PRs | Path rules, syntax, `validate_site`, unit tests; DCO via the shared workflow | none |
 | ohmigo-mcp | `ci.yml`, `cla.yml`, `evals.yml` | push, PRs | `npm test`; CLA via the shared workflow (`evals.yml` is paused via `if: false` until an API key is provisioned) | none |
-| ohmigo-mcp | `offers.yml` | weekly | Scrape the price blog → PR | Offers App |
+| ohmigo-mcp | `offers.yml` | weekly | Scrape the price blog → PR | `OFFERS_APP` |
 | CEME-v2 | `ci.yml`, `cla.yml` | push, PRs | `npm test`; CLA via the shared workflow | none |
 | OlhaOPosto | `checks.yml`, `dco.yml` | PRs | Worker tests, Panoramax drift tests; DCO via the shared workflow | none |
 | OlhaOPosto | `import-stations.yml` | hourly | R2 `chargers.json` → D1 | Cloudflare token with D1 edit only |
 | Voltaria | `checks.yml`, `dco.yml` | PRs | Skill, knowledge and source checks; DCO via the shared workflow (required check `dco / dco`) | none |
 | Voltaria | `pages.yml`, `release.yml` | push; `vX.Y.Z` tag | Site + IndexNow; skill zips + `plugin` branch | GitHub OIDC (`pages: write`) |
+| Voltaria | `sync-ev-data.yml` | monthly (`23 5 3 * *`) | Reads the Dutch vehicle register → PR | `SYNC_APP` |
 | OCarroEletrico | `checks.yml`, `dco.yml`, `links.yml` | PRs; weekly | Page checks against the skills; DCO via the shared workflow; link check | none |
 | OCarroEletrico | `pages.yml` | push + Monday | Build the site (dated facts follow the calendar) + IndexNow | GitHub OIDC (`pages: write`) |
 | Renovaveis | `checks.yml`, `dco.yml`, `links.yml` | PRs; weekly | Page checks against the skills; DCO via the shared workflow; link report | none |
@@ -164,17 +165,23 @@ Public repos run Actions minutes for free; AmpereArchive is private and only run
 | `.github` | `indexnow.yml`, `dco-check.yml`, `cla.yml` | `workflow_call` only | The shared copies the other repos call by SHA. The DCO script always comes from this repo, never from the caller's PR | none of their own; CLA callers pass theirs |
 | `.github` | `checks.yml`, `dco.yml` | push, PRs | Tests of the shared scripts; DCO | none |
 | `_OCE` | `update-submodules.yml` | daily (`17 4 * * *`) | Bumps every submodule pointer to `main` HEAD | `OCE_APP` |
-| `_OCE` | `sentinel.yml` | push, PRs, weekly (`17 5 * * 1`) | Cross-repo contract checks | `OCE_APP` (read) |
+| `_OCE` | `sentinel.yml` | push, PRs, weekly (`17 5 * * 1`) | Cross-repo contract checks | Deploy key that only reads AmpereArchive |
 | AmpereArchive | `ci.yml` | push, PRs | `npm test` | none |
 
-Three GitHub Apps exist only to push or open PRs in a way that triggers workflows (`PUSH_APP` in nap-dashboard, `OFFERS_APP` in ohmigo-mcp, `OCE_APP` in `_OCE`; a `GITHUB_TOKEN` push does not trigger downstream workflows). Their tokens are minted per job and live one hour. A fourth App signs in the Worker `gh-dispatch`: it has Actions read and write only, so it can't push, and the Worker mints a one-hour token for the repositories of each slot. A fifth App, also Actions-only and installed on OlhaOPosto only, lets nap-dashboard's `refresh.yml` start the olh'o'posto import. Its credentials in nap-dashboard use the same names as the Worker's (`DISPATCH_APP_*`) but belong to that other App: to fix a 404 in the `oop` job, install that App on OlhaOPosto, not the Worker's.
+Four GitHub Apps exist only to push or open PRs in a way that triggers workflows (`PUSH_APP` in nap-dashboard, `OFFERS_APP` in ohmigo-mcp, `SYNC_APP` in Voltaria, `OCE_APP` in `_OCE`; a `GITHUB_TOKEN` push does not trigger downstream workflows). A fifth, `DISPATCH_APP` in nap-dashboard, has Actions read and write only and is installed on OlhaOPosto only: it lets `refresh.yml` start the olh'o'posto import.
+
+These five have no private key in any repo. Each App is private and belongs to this organisation, and its workload federation policies (App settings → Credentials) say which workflow file, on `main`, and which events may sign in. `actions/create-github-app-token` exchanges the job's OIDC token for an installation token that lives one hour. A policy can't narrow the App's permissions, so a job with `id-token: write` in a trusted workflow must never run third-party code. Renaming a workflow or adding a trigger means changing its policy, and an App with policies can't be made public or transferred.
+
+`sentinel.yml` stays out of this on purpose: it runs on PRs and runs code from the submodules, while `OCE_APP` can write to every repo of the organisation. It reads AmpereArchive, the only private submodule, with a read-only deploy key.
+
+A sixth App signs in the Worker `gh-dispatch`, which runs outside GitHub Actions and so still needs a private key. It has Actions read and write only, so it can't push, and the Worker mints a one-hour token for the repositories of each slot. The Worker's names (`DISPATCH_APP_*`) are the ones nap-dashboard uses for its own App: to fix a 404 in the `oop` job, install nap-dashboard's App on OlhaOPosto, not the Worker's.
 
 ### Shared CI, submodules and trust boundaries
 
 ```mermaid
 flowchart LR
   subgraph META["Umbrella & Shared Supply Chain"]
-    OCE["_OCE<br/>update-submodules.yml (daily 04:17)<br/>sentinel.yml (Mon 05:17)<br/>OCE_APP"]
+    OCE["_OCE<br/>update-submodules.yml (daily 04:17)<br/>sentinel.yml (Mon 05:17)"]
     SHCI[".github (vX.Y.Z tags)<br/>dco-check.yml, cla.yml, indexnow.yml<br/>(pinned by SHA)"]
     BR["Brand (vX.Y.Z tags)<br/>SHA256SUMS + check.py"]
     VO["Voltaria (vX.Y.Z tags)<br/>skills/ + knowledge/"]
@@ -184,6 +191,8 @@ flowchart LR
   subgraph APPS["GitHub App Write Boundaries"]
     PAPP["PUSH_APP<br/>nap-dashboard: refresh + agents publish"]
     OAPP["OFFERS_APP<br/>ohmigo-mcp: weekly offers PR"]
+    SAPP["SYNC_APP<br/>voltaria: monthly vehicle data PR"]
+    UAPP["OCE_APP<br/>_OCE: daily submodule pointers"]
   end
 
   subgraph REPOS["Service & Site Repos"]
@@ -224,6 +233,8 @@ flowchart LR
 
   PAPP -- "isolated publish job<br/>(report Mon 06:00)" --> ND
   OAPP -- "PR only, human merge<br/>(Mon 07:00)" --> OH
+  SAPP -- "PR only, human merge<br/>(3rd, 05:23)" --> VO
+  UAPP -- "pushes to main<br/>(daily 04:17)" --> OCE
   OCE -. tracks all 9 main branches .-> REPOS
   OCE -. tracks .-> BR
   OCE -. tracks .-> VO
@@ -245,10 +256,11 @@ Names only. Values are in the platform's secret store, never in a repo.
 | Zerops `pano` | `FS_URL` (R2 keys inside), `FLASK_SECRET_KEY` |
 | Worker `olhaoposto` | `PANORAMAX_TOKEN`, `PANORAMAX_REPORT_KEY`, `OSM_CLIENT_ID`, `OSM_CLIENT_SECRET`, `TURNSTILE_SECRET`, `TURNSTILE_SITEKEY`, `CF_CACHE_PURGE_TOKEN`, `CF_ZONE_ID` |
 | Worker `gh-dispatch` | `DISPATCH_APP_PRIVATE_KEY` (variable `DISPATCH_APP_CLIENT_ID`): key of a GitHub App with Actions read and write on nap-dashboard and OlhaOPosto only |
-| nap-dashboard Actions | `PUSH_APP_PRIVATE_KEY`, `TRACKER_URL`, `OPENCODE_API_KEY`, `R2_ACCESS_KEY_ID`, `R2_SECRET_ACCESS_KEY` (token scoped to `basemap`), `PROXIMACENTAURI_R2_ACCESS_KEY_ID`, `PROXIMACENTAURI_R2_SECRET_ACCESS_KEY` (token scoped to `proximacentauri`), `ENTROPY_R2_ACCESS_KEY_ID`, `ENTROPY_R2_SECRET_ACCESS_KEY` (token scoped to `entropy-of-the-map`), `DISPATCH_APP_PRIVATE_KEY` (the `oop` job's App, Actions write on OlhaOPosto) (variables: `PUSH_APP_CLIENT_ID`, `DISPATCH_APP_CLIENT_ID`, `AMPERE_ARCHIVE_URL`, `NAP_STATUS_SOURCE`, `OSM_SOURCE`, `R2_ACCOUNT_ID`, `OPENCODE_MODEL`) |
-| ohmigo-mcp Actions | `OFFERS_APP_PRIVATE_KEY` (variable `OFFERS_APP_CLIENT_ID`); optional `ANTHROPIC_API_KEY` for `evals.yml` |
+| nap-dashboard Actions | `TRACKER_URL`, `OPENCODE_API_KEY`, `R2_ACCESS_KEY_ID`, `R2_SECRET_ACCESS_KEY` (token scoped to `basemap`), `PROXIMACENTAURI_R2_ACCESS_KEY_ID`, `PROXIMACENTAURI_R2_SECRET_ACCESS_KEY` (token scoped to `proximacentauri`), `ENTROPY_R2_ACCESS_KEY_ID`, `ENTROPY_R2_SECRET_ACCESS_KEY` (token scoped to `entropy-of-the-map`) (variables: `PUSH_APP_CLIENT_ID`, `DISPATCH_APP_CLIENT_ID`, `AMPERE_ARCHIVE_URL`, `NAP_STATUS_SOURCE`, `OSM_SOURCE`, `R2_ACCOUNT_ID`, `OPENCODE_MODEL`) |
+| ohmigo-mcp Actions | optional `ANTHROPIC_API_KEY` for `evals.yml` (variable `OFFERS_APP_CLIENT_ID`) |
 | OlhaOPosto Actions | `CLOUDFLARE_API_TOKEN`, `CLOUDFLARE_ACCOUNT_ID` |
-| `_OCE` Actions | `OCE_APP_PRIVATE_KEY` (variable `OCE_APP_CLIENT_ID`) |
+| Voltaria Actions | none (variable `SYNC_APP_CLIENT_ID`) |
+| `_OCE` Actions | `AMPEREARCHIVE_DEPLOY_KEY` (read-only deploy key of AmpereArchive; variable `OCE_APP_CLIENT_ID`) |
 
 The same `CEME_API_KEY` value sits in two Zerops projects (CEME issues it, ohmigo spends it).
 
