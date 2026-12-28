@@ -155,13 +155,14 @@ Public repos run Actions minutes for free; AmpereArchive is private and only run
 | OlhaOPosto | `import-stations.yml` | hourly | R2 `chargers.json` → D1 | Cloudflare token with D1 edit only |
 | Voltaria | `checks.yml`, `dco.yml` | PRs | Skill, knowledge and source checks; DCO via the shared workflow (required check `dco / dco`) | none |
 | Voltaria | `pages.yml`, `release.yml` | push; `vX.Y.Z` tag | Site + IndexNow; skill zips + `plugin` branch | GitHub OIDC (`pages: write`) |
-| OCarroEletrico | `checks.yml`, `dco.yml`, `links.yml` | PRs; weekly | Page checks against the skills; DCO; link check | none |
-| OCarroEletrico | `indexnow.yml`, `dco-check.yml`, `cla.yml` | `workflow_call` only | The shared copies the other repos call by SHA. The DCO script always comes from this repo, never from the caller's PR | none of their own; CLA callers pass theirs |
+| OCarroEletrico | `checks.yml`, `dco.yml`, `links.yml` | PRs; weekly | Page checks against the skills; DCO via the shared workflow; link check | none |
 | OCarroEletrico | `pages.yml` | push + Monday | Build the site (dated facts follow the calendar) + IndexNow | GitHub OIDC (`pages: write`) |
 | Renovaveis | `checks.yml`, `dco.yml`, `links.yml` | PRs; weekly | Page checks against the skills; DCO via the shared workflow; link report | none |
 | Renovaveis | `pages.yml` | push + Monday | Build the site (dated facts follow the calendar) + IndexNow | GitHub OIDC (`pages: write`) |
 | Brand | `checks.yml`, `dco.yml` | push, PRs | `check.py` + `SHA256SUMS`; DCO via the shared workflow | none |
 | Architecture | `dco.yml` | PRs | DCO via the shared workflow | none |
+| `.github` | `indexnow.yml`, `dco-check.yml`, `cla.yml` | `workflow_call` only | The shared copies the other repos call by SHA. The DCO script always comes from this repo, never from the caller's PR | none of their own; CLA callers pass theirs |
+| `.github` | `checks.yml`, `dco.yml` | push, PRs | Tests of the shared scripts; DCO | none |
 | `_OCE` | `update-submodules.yml` | daily (`17 4 * * *`) | Bumps all 11 submodule pointers to `main` HEAD | `OCE_APP` |
 | `_OCE` | `sentinel.yml` | push, PRs, weekly (`17 5 * * 1`) | Cross-repo contract checks | `OCE_APP` (read) |
 | AmpereArchive | `ci.yml` | push, PRs | `npm test` | none |
@@ -174,7 +175,7 @@ Three GitHub Apps exist only to push or open PRs in a way that triggers workflow
 flowchart LR
   subgraph META["Umbrella & Shared Supply Chain"]
     OCE["_OCE<br/>update-submodules.yml (daily 04:17)<br/>sentinel.yml (Mon 05:17)<br/>OCE_APP"]
-    SHCI["OCarroEletrico Shared CI<br/>dco-check.yml, cla.yml, indexnow.yml<br/>(pinned by SHA)"]
+    SHCI[".github (vX.Y.Z tags)<br/>dco-check.yml, cla.yml, indexnow.yml<br/>(pinned by SHA)"]
     BR["Brand (vX.Y.Z tags)<br/>SHA256SUMS + check.py"]
     VO["Voltaria (vX.Y.Z tags)<br/>skills/ + knowledge/"]
     ARCH["Architecture<br/>shared runbooks + diagrams"]
@@ -197,6 +198,7 @@ flowchart LR
 
   SHCI -- dco-check.yml@SHA --> ND
   SHCI -- dco-check.yml@SHA --> OOP
+  SHCI -- dco-check.yml@SHA --> OC
   SHCI -- dco-check.yml@SHA --> RE
   SHCI -- dco-check.yml@SHA --> VO
   SHCI -- dco-check.yml@SHA --> BR
@@ -205,6 +207,7 @@ flowchart LR
   SHCI -- cla.yml@SHA --> CE
   SHCI -- indexnow.yml@SHA --> ND
   SHCI -- indexnow.yml@SHA --> VO
+  SHCI -- indexnow.yml@SHA --> OC
   SHCI -- indexnow.yml@SHA --> RE
 
   BR -- Dependabot weekly --> ND
@@ -267,7 +270,7 @@ The same `CEME_API_KEY` value sits in two Zerops projects (CEME issues it, ohmig
 - AmpereArchive: `Docs/deploy.md`.
 - OlhaOPosto: `Docs/infra.md` (Panoramax on Zerops) and `Docs/cloudflare.md` (olh'o'posto's own Cloudflare resources).
 - nap-dashboard: `docs/workflows.md` (workflows, secrets, basemap).
-- Shared CI (IndexNow, DCO, CLA): OCarroEletrico `docs/shared-ci.md`.
+- Shared CI (IndexNow, DCO, CLA): `.github` `README.md`.
 - Zerops exposure runbook and zone-wide Cloudflare rules: the public `CarregaErvilhas/Architecture` repo, `Docs/zerops-exposure.md` and `Docs/cloudflare-zone.md`. The per-service docs above keep only their own service and link there.
 
 This file is the first place that shows all of it together.
