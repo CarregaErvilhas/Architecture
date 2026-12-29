@@ -147,6 +147,8 @@ flowchart LR
   subgraph VO["Voltaria"]
     SK[/"skills/*/*/SKILL.md"/]
     KN[/"knowledge/incentives.json"/]
+    KV[/"knowledge/vehicles/"/]
+    SY(["sync-ev-data.yml<br/>monthly (3rd, 05:23)"])
     REL(["release.yml on vX.Y.Z"])
     VSITE(["pages.yml"])
   end
@@ -177,9 +179,12 @@ flowchart LR
   SK --> REL --> PLUG
   SK --> VSITE
   KN --> VSITE
+  SY -- "PR (RDW register)" --> KV
+  KV --> VSITE
 
   SK -- git submodule, Dependabot weekly --> MCP
   KN -- git submodule, Dependabot weekly --> MCP
+  KV -- git submodule, Dependabot weekly --> MCP
   SK -- git submodule, Dependabot weekly --> BUILD
   KN -- "{{factos}} at build" --> BUILD
   SK -- git submodule, Dependabot weekly --> RBUILD
@@ -323,7 +328,7 @@ Every published artifact, who writes it, who reads it, how often, and what stops
 | Basemap `portugal-*.pmtiles` + `current.json`, glyphs, sprites | nap `basemap-tiles.yml` | nap site ("detailed map"), olh'o'posto home page map | monthly | `current.json` pointer, range and CORS check after upload. `current.json` also names the nap site's power-grid overlay (`power`, `power-*.pmtiles`, built by the same workflow from Geofabrik's extract); each job rewrites only its own keys, and olh'o'posto reads only `pmtiles`. Both sites read `fonts/` and `sprites/v4/` by path and render with MapLibre GL, pmtiles and `@protomaps/basemaps`: nap pins committed copies by SHA-256, olh'o'posto takes them as npm `devDependencies` bumped by Dependabot. A new tile schema, sprite version or style major has to land in `basemap-tiles.yml` and both sites together. **No check across the repos.** |
 | D1 `stations`, `evses` | olh'o'posto import (also the sites to confirm, from the model's `toConfirm`) | olh'o'posto Worker | hourly (no-op when unchanged), and right after a `refresh.yml` that changed the model | `generatedAt` skip, mass-missing brakes for the stations and, apart, for the sites to confirm (limits in olh'o'posto `worker/scripts/lib/stations.ts` and `lib/construction.ts`), never deletes. An absent `toConfirm` keeps the last list |
 | Trip game: engine `volta.js` (site + MCP) | `CaboSolto`, tagged `vX.Y.Z` | `cabosolto.ocarroeletrico.com` (standalone site); olh'o'posto MCP and ohmigo MCP (`volta.js` only, as pinned `cabosolto/` submodule); Postos PT and olh'o'posto link and redirect to the site | Pages on push to `main`; MCP consumers bumped weekly by Dependabot | `CaboSolto/check.py` + `SHA256SUMS`, and its own tests. The engine reads `/api/v1/sites` and `confirmar.json` by position and field name, so a format change in either lands in `CaboSolto` first. |
-| Group page text and order, mascots, `install.js`, font | `Brand` (`group.json` and files), tagged `vX.Y.Z` | the six sites, as a pinned `brand/` submodule | per Brand release, bumped weekly by Dependabot | `Brand/check.py` + `SHA256SUMS`; each site's CI runs `brand/check.py --against` on the files it serves. |
+| Group page text and order, mascots, `install.js`, font | `Brand` (`group.json` and files), tagged `vX.Y.Z` | the 8 consumers (`CaboSolto`, `CEME`, `nap-dashboard`, `OCarroEletrico`, `ohmigo-mcp`, `OlhaOPosto`, `Renovaveis`, `voltaria`), as a pinned `brand/` submodule | per Brand release, bumped weekly by Dependabot | `Brand/check.py` + `SHA256SUMS`; each site's CI runs `brand/check.py --against` on the files it serves. |
 
 ## 5. Schedules: every cron and timer that moves data
 
@@ -348,6 +353,8 @@ What runs on its own, on each platform, and what it reads and writes. All times 
 | Renovaveis | `pages.yml` | `37 5 * * 1` (and on push) | Voltaria submodule, `incentives.json` dated by build day | renovaveis.net; IndexNow on push |
 | Renovaveis | `links.yml` | `53 6 * * 1` | every link in the site | a list of the external links that did not answer; a failed run only when an internal link breaks |
 | Voltaria | `sync-ev-data.yml` | `23 5 3 * *` (3rd of each month) | the Dutch vehicle register (RDW) | a PR changing `knowledge/vehicles/` and the generated catalogue (a person merges) |
+| Voltaria | `directory-check.yml` | `41 * * * *` | Claude's plugin directory, head of the `plugin` branch | opens, updates or closes an issue when the directory lags more than 2 hours |
+| Voltaria | `links.yml` | `13 4 * * 1` | external source links in `skills/*/*/SKILL.md` | best-effort check; warns or fails on broken links |
 | `_OCE` | `update-submodules.yml` | `17 4 * * *` | `main` HEAD of every submodule | moves submodule pointers and pushes `_OCE` `main` via `OCE_APP` |
 | `_OCE` | `sentinel.yml` | `17 5 * * 1` (and on push, PRs) | `main` of the submodules | a failed run when a cross-repo contract breaks |
 
