@@ -12,7 +12,7 @@ flowchart TB
     direction TB
     REPOS[("13 repos: _OCE + 12 submodules<br/>11 public, _OCE and AmpereArchive private")]
     GHA(["Actions<br/>CI, shared workflows, pipelines,<br/>scrapes, imports, submodule sync"])
-    PAGES(["Pages<br/>ocarroeletrico.com, renovaveis.net, voltaria.*, postos.*"])
+    PAGES(["Pages<br/>ocarroeletrico.com, renovaveis.net, voltaria.*, postos.*, cabosolto.*"])
   end
 
   subgraph ZE["Zerops (4 projects, Lightweight, 1 region)"]
@@ -97,7 +97,7 @@ Four projects, one region, all on the *Lightweight* core where the docs say so. 
 | --- | --- | --- | --- | --- | --- |
 | AmpereArchive | `collector` | Node.js 24, Alpine | exactly 1 | 2 vCPU, 2 GB | `temporaryShutdown: true` (old one stops first, ~1 min gap); the port opens at once; `/healthz` is liveness (with `recovering`), `/readyz` gates the deploy after recovery, so the readiness timeout stays long |
 | CEME | `api` | Node.js 24, Alpine | 1–2 (2nd only during deploy) | 2 vCPU, 1 GB | DML-only app role; also serves the OMIE domain |
-| CEME | `db` | PostgreSQL 18, single | 1 | 2 vCPU, 1 GB, 5 GB disk | Zerops never patches a single-node DB; upgrade = recreate + restore (`infra.md`) |
+| CEME | `db` | PostgreSQL 18, single | 1 | 2 vCPU, 0.5 GB fixed (`minRam = maxRam = 0.5`), 5 GB disk | RAM fixed because each resize restarted Postgres; Zerops never patches a single-node DB, upgrade = recreate + restore (`infra.md`) |
 | ohmigo-mcp | `mcp` | Node.js 24, Alpine | 1–2 | 1 vCPU, 1 GB | Stateless; reads everything over HTTP and the Voltaria submodule |
 | Panoramax | `pano` | Python 3.14, Ubuntu | 1–2 | 2 vCPU, 2 GB | API (gunicorn) + picture worker + hourly `db refresh` cron |
 | Panoramax | `db` | PostgreSQL 18 + PostGIS, single | 1 | 0.5 GB fixed | RAM fixed because each resize restarted Postgres |
@@ -160,7 +160,9 @@ Public repos run Actions minutes for free; AmpereArchive is private and only run
 | OCarroEletrico | `pages.yml` | push + Monday | Build the site (dated facts follow the calendar) + IndexNow | GitHub OIDC (`pages: write`) |
 | Renovaveis | `checks.yml`, `dco.yml`, `links.yml` | PRs; weekly | Page checks against the skills; DCO via the shared workflow; link report | none |
 | Renovaveis | `pages.yml` | push + Monday | Build the site (dated facts follow the calendar) + IndexNow | GitHub OIDC (`pages: write`) |
-| Brand | `checks.yml`, `dco.yml` | push, PRs | `check.py` + `SHA256SUMS`; DCO via the shared workflow | none |
+| CaboSolto | `checks.yml`, `dco.yml` | push, PRs | `check.py`, engine tests, `build-site.py --check`, `brand/check.py`; DCO via the shared workflow | none |
+| CaboSolto | `pages.yml`, `release.yml` | push; `vX.Y.Z` tag | Site + IndexNow; validates tag + checks + engine tests | GitHub OIDC (`pages: write`) |
+| Brand | `checks.yml`, `dco.yml`, `release.yml` | push, PRs; `vX.Y.Z` tag | `check.py` + `SHA256SUMS`; DCO via the shared workflow; validates tag + `check.py` | none |
 | Architecture | `dco.yml` | PRs | DCO via the shared workflow | none |
 | `.github` | `indexnow.yml`, `dco-check.yml`, `cla.yml` | `workflow_call` only | The shared copies the other repos call by SHA. The DCO script always comes from this repo, never from the caller's PR | none of their own; CLA callers pass theirs |
 | `.github` | `checks.yml`, `dco.yml` | push, PRs | Tests of the shared scripts; DCO | none |
@@ -197,9 +199,10 @@ flowchart LR
 
   subgraph REPOS["Service & Site Repos"]
     ND["nap-dashboard<br/>DCO + IndexNow + brand/"]
-    OH["ohmigo-mcp<br/>CLA + brand/ + voltaria/"]
+    OH["ohmigo-mcp<br/>CLA + brand/ + voltaria/ + cabosolto/"]
     CE["CEME<br/>CLA + brand/"]
-    OOP["OlhaOPosto<br/>DCO + brand/"]
+    OOP["OlhaOPosto<br/>DCO + brand/ + cabosolto/"]
+    CS["CaboSolto (vX.Y.Z tags)<br/>DCO + IndexNow + brand/ + release.yml"]
     OC["OCarroEletrico<br/>DCO + IndexNow + brand/ + voltaria/"]
     RE["Renovaveis<br/>DCO + IndexNow + brand/ + voltaria/"]
     AA["AmpereArchive (private)<br/>DCO (manual) + ci.yml"]
@@ -207,6 +210,7 @@ flowchart LR
 
   SHCI -- dco-check.yml@SHA --> ND
   SHCI -- dco-check.yml@SHA --> OOP
+  SHCI -- dco-check.yml@SHA --> CS
   SHCI -- dco-check.yml@SHA --> OC
   SHCI -- dco-check.yml@SHA --> RE
   SHCI -- dco-check.yml@SHA --> VO
@@ -215,6 +219,7 @@ flowchart LR
   SHCI -- cla.yml@SHA --> OH
   SHCI -- cla.yml@SHA --> CE
   SHCI -- indexnow.yml@SHA --> ND
+  SHCI -- indexnow.yml@SHA --> CS
   SHCI -- indexnow.yml@SHA --> VO
   SHCI -- indexnow.yml@SHA --> OC
   SHCI -- indexnow.yml@SHA --> RE
@@ -223,6 +228,7 @@ flowchart LR
   BR -- Dependabot weekly --> OH
   BR -- Dependabot weekly --> CE
   BR -- Dependabot weekly --> OOP
+  BR -- Dependabot weekly --> CS
   BR -- Dependabot weekly --> OC
   BR -- Dependabot weekly --> VO
   BR -- Dependabot weekly --> RE
@@ -230,6 +236,9 @@ flowchart LR
   VO -- Dependabot weekly --> OH
   VO -- Dependabot weekly --> OC
   VO -- Dependabot weekly --> RE
+
+  CS -- "cabosolto/ (vX.Y.Z)<br/>Dependabot weekly" --> OH
+  CS -- "cabosolto/ (vX.Y.Z)<br/>Dependabot weekly" --> OOP
 
   PAPP -- "isolated publish job<br/>(report Mon 06:00)" --> ND
   OAPP -- "PR only, human merge<br/>(Mon 07:00)" --> OH
