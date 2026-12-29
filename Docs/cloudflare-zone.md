@@ -12,7 +12,7 @@ This file says what each rule is for and who depends on it. The dashboard owns t
 - Cloudflare adds **HSTS** with `includeSubDomains` and preload, so every subdomain is committed to HTTPS.
 - Two Configuration Rules: Hotlink Protection off on five hosts, and Browser Integrity Check off on the public data and APIs (both below). They share one ruleset: add or edit a single rule, never write the whole ruleset. If a Zerops certificate stops being issued because of the HTTPS redirect, the fix is a redirect rule, not another Configuration Rule ([zerops-exposure.md](zerops-exposure.md)).
 
-The second zone (CEME's OMIE statistics domain) has its own settings and isn't covered here.
+The other zones have their own settings and aren't covered here: CEME's OMIE statistics domain, and `renovaveis.net`. The first two bullets above apply to `renovaveis.net` too, because `ohmigo.renovaveis.net` is proxied to a Zerops origin.
 
 ## Page features
 
