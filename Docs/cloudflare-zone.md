@@ -7,12 +7,12 @@ This file says what each rule is for and who depends on it. The dashboard owns t
 ## TLS and HTTPS
 
 - SSL mode **Full (strict)**, **IPv6** on and **Always Use HTTPS** on: Zerops origins need the first two.
-- **Minimum TLS** for the zone is 1.2, with 1.3 on.
-- The **R2 custom domains** (`pictures.*`, `maptiles.*`, `proximacentauri.*` and AmpereArchive's host) require **TLS 1.3**. Older clients can't connect to them. The setting is per custom domain, not the zone's. `proximacentauri.*` is the only public copy of Postos PT's network model, 24 h changes and usage shards, so the nap site, ohmigo and the olh'o'posto import all depend on it.
+- **Minimum TLS** for the zone is **1.3**. Clients that only speak 1.2 can't connect to any proxied host: old phones and browsers, and programs that use the system TLS library of macOS or Windows 10. Codex's own MCP client is one of them (ChatGPT, Claude, Grok, Mistral and Cursor speak 1.3). It doesn't cover the hosts on GitHub Pages, which aren't proxied: GitHub decides there, and still accepts 1.2.
+- The **R2 custom domains** (`pictures.*`, `maptiles.*`, `proximacentauri.*` and AmpereArchive's host) require **TLS 1.3** too, in a setting of their own, per custom domain. `proximacentauri.*` is the only public copy of Postos PT's network model, 24 h changes and usage shards, so the nap site, ohmigo and the olh'o'posto import all depend on it.
 - Cloudflare adds **HSTS** with `includeSubDomains` and preload, so every subdomain is committed to HTTPS.
 - Two Configuration Rules: Hotlink Protection off on five hosts, and Browser Integrity Check off on the public data and APIs (both below). They share one ruleset: add or edit a single rule, never write the whole ruleset. If a Zerops certificate stops being issued because of the HTTPS redirect, the fix is a redirect rule, not another Configuration Rule ([zerops-exposure.md](zerops-exposure.md)).
 
-The other zones have their own settings and aren't covered here: CEME's OMIE statistics domain, and `renovaveis.net`. `renovaveis.net` also has Full (strict) and IPv6 on: keep both, because `ohmigo.renovaveis.net` is proxied to a Zerops origin.
+The other zones have their own settings and aren't covered here: CEME's OMIE statistics domain, and `renovaveis.net`. `renovaveis.net` has the same SSL mode, IPv6, HTTPS redirect and minimum TLS as above, for `ohmigo.renovaveis.net`, its only proxied host.
 
 ## Page features
 
