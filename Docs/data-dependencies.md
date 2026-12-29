@@ -347,10 +347,11 @@ What runs on its own, on each platform, and what it reads and writes. All times 
 | OCarroEletrico | `links.yml` | `41 6 * * 1` | every external link in the site | a failed run when a link breaks |
 | Renovaveis | `pages.yml` | `37 5 * * 1` (and on push) | Voltaria submodule, `incentives.json` dated by build day | renovaveis.net; IndexNow on push |
 | Renovaveis | `links.yml` | `53 6 * * 1` | every link in the site | a list of the external links that did not answer; a failed run only when an internal link breaks |
+| Voltaria | `sync-ev-data.yml` | `23 5 3 * *` (3rd of each month) | the Dutch vehicle register (RDW) | a PR changing `knowledge/vehicles/` and the generated catalogue (a person merges) |
 | `_OCE` | `update-submodules.yml` | `17 4 * * *` | `main` HEAD of every submodule | moves submodule pointers and pushes `_OCE` `main` via `OCE_APP` |
 | `_OCE` | `sentinel.yml` | `17 5 * * 1` (and on push, PRs) | `main` of the submodules | a failed run when a cross-repo contract breaks |
 
-Voltaria moves no data on a schedule: its site deploys on push, and a `vX.Y.Z` tag builds the release and the `plugin` branch. Its only cron is the weekly link check (`links.yml`), which writes nothing.
+Nothing Voltaria publishes moves on a schedule: its site deploys on push, and a `vX.Y.Z` tag builds the release and the `plugin` branch. Besides the monthly vehicle PR above, it has two crons that only check: the links, weekly (`links.yml`), and Claude's plugin directory (`directory-check.yml`), which opens an issue when the directory doesn't serve the head of the `plugin` branch.
 
 ### Zerops
 
