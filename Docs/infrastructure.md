@@ -161,7 +161,7 @@ Public repos run Actions minutes for free; AmpereArchive is private and only run
 | OCarroEletrico | `pages.yml` | push + Monday | Build the site (dated facts follow the calendar) + IndexNow | GitHub OIDC (`pages: write`) |
 | Renovaveis | `checks.yml`, `dco.yml`, `links.yml` | PRs; weekly | Page checks against the skills; DCO via the shared workflow; link report | none |
 | Renovaveis | `pages.yml` | push + Monday | Build the site (dated facts follow the calendar) + IndexNow | GitHub OIDC (`pages: write`) |
-| CaboSolto | `checks.yml`, `dco.yml` | push, PRs | `check.py`, engine tests, `build-site.py --check`, `brand/check.py`; DCO via the shared workflow | none |
+| CaboSolto | `checks.yml`, `dco.yml` | push, PRs | `check.py` (also that no client decides what the game shows), engine tests, `build-site.py --check`, `brand/check.py`; DCO via the shared workflow | none |
 | CaboSolto | `pages.yml`, `release.yml` | push; `vX.Y.Z` tag | Site + IndexNow; validates tag + checks + engine tests | GitHub OIDC (`pages: write`) |
 | Brand | `checks.yml`, `dco.yml`, `release.yml` | push, PRs; `vX.Y.Z` tag | `check.py` + `SHA256SUMS`; DCO via the shared workflow; validates tag + `check.py` | none |
 | Architecture | `dco.yml` | PRs | DCO via the shared workflow | none |
