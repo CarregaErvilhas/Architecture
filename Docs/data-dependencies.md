@@ -344,7 +344,7 @@ What runs on its own, on each platform, and what it reads and writes. All times 
 | nap-dashboard | `healthz.yml` | `7,22,37,52 * * * *` (also `gh-dispatch`) | AmpereArchive's R2 files, ohmigo, CEME, Panoramax, R2 `proximacentauri` | opens, updates or closes one issue |
 | nap-dashboard | `basemap-tiles.yml` | `17 3 9 * *` (9th of each month) | the latest Protomaps planet build; Geofabrik's Portugal extract | new `portugal-*.pmtiles`, `power-*.pmtiles` + `current.json` in R2 `basemap` |
 | nap-dashboard | `pages.yml` | none: dispatched by `refresh.yml`, or push to `site/**`, `brand`, `facts.md`, `errors.md`, `novidades.md`, `Agents-outputs/insights-results.json`, `pages.yml` | newest trusted `network` artifact | the Pages site and `site/data`; IndexNow on push |
-| OlhaOPosto | `import-stations.yml` | `23 * * * *` (also `gh-dispatch`) | R2 `chargers.json` | D1 (only changed rows; no-op when `generatedAt` is unchanged) |
+| OlhaOPosto | `import-stations.yml` | `23 * * * *` (also `gh-dispatch`) | R2 `chargers.json` | D1 (only changed rows; no-op when `generatedAt` is unchanged, unless the import itself changed since: `IMPORT_VERSION`) |
 | ohmigo-mcp | `offers.yml` | `0 7 * * 1` | the community price blog | a PR changing `offers/custofinal.json` (a person merges) |
 | OCarroEletrico | `pages.yml` | `17 5 * * 1` (and on push) | Voltaria submodule, `incentives.json` dated by build day | ocarroeletrico.com |
 | OCarroEletrico | `links.yml` | `41 6 * * 1` | every external link in the site | a failed run when a link breaks |
@@ -407,4 +407,4 @@ These are already followed in the code. Breaking one is how the projects drifted
 - Which places and questions the trip game has, their names and texts, are decided only in **olh'o'posto** (`worker/src/missions.ts`); every client shows its list as it is.
 - ohmigo is stateless: no database, no user data.
 
-A format change goes to the producer first, with a `SCHEMA` bump when it is incompatible, and the consumers follow.
+A format change is decided and written in the producer first, with a `SCHEMA` bump when it is incompatible, and the consumers follow. Release in the other order when readers refuse a version they don't know, as with `/api/v1/missions`: first the readers that take both, then the producer.
