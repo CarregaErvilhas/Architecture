@@ -27,7 +27,7 @@ flowchart TB
     direction TB
     DNS(["DNS + Proxy + Full Strict TLS"])
     WAF(["WAF custom rules, 6 cache rules,<br/>1 rate-limit rule (/mcp), Access, Turnstile"])
-    WK(["Worker olhaoposto<br/>rate-limit bindings (wrangler.json) + crons every 6 h at :00<br/>and hourly at :17 (map sites)"])
+    WK(["Worker olhaoposto<br/>rate-limit bindings (wrangler.json) + crons every 6 h at :00<br/>and hourly at :30 (map sites)"])
     WD(["Worker gh-dispatch<br/>cron 0,7,15,22,23,30,37,45,49,52, no route"])
     D1KV[("D1 pictures (EU) + KV olhaoposto-oauth")]
     R2[("R2: ampere-archive, pictures,<br/>pictures-staging, panoramax, basemap,<br/>proximacentauri, entropy-of-the-map")]
@@ -161,7 +161,7 @@ Public repos run Actions minutes for free; AmpereArchive is private and only run
 | OCarroEletrico | `pages.yml` | push + Monday | Build the site (dated facts follow the calendar) + IndexNow | GitHub OIDC (`pages: write`) |
 | Renovaveis | `checks.yml`, `dco.yml`, `links.yml` | PRs; weekly | Page checks against the skills; DCO via the shared workflow; link report | none |
 | Renovaveis | `pages.yml` | push + Monday | Build the site (dated facts follow the calendar) + IndexNow | GitHub OIDC (`pages: write`) |
-| CaboSolto | `checks.yml`, `dco.yml` | push, PRs | `check.py`, engine tests, `build-site.py --check`, `brand/check.py`; DCO via the shared workflow | none |
+| CaboSolto | `checks.yml`, `dco.yml` | push, PRs | `check.py` (also that no client decides what the game shows), engine tests, `build-site.py --check`, `brand/check.py`; DCO via the shared workflow | none |
 | CaboSolto | `pages.yml`, `release.yml` | push; `vX.Y.Z` tag | Site + IndexNow; validates tag + checks + engine tests | GitHub OIDC (`pages: write`) |
 | Brand | `checks.yml`, `dco.yml`, `release.yml` | push, PRs; `vX.Y.Z` tag | `check.py` + `SHA256SUMS`; DCO via the shared workflow; validates tag + `check.py` | none |
 | Architecture | `dco.yml` | PRs | DCO via the shared workflow | none |

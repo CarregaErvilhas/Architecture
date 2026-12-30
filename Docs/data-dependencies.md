@@ -229,7 +229,7 @@ flowchart LR
   USER(["Contributor browser"])
   OSMLOGIN[("OSM OAuth")]
   subgraph OOP["OlhaOPosto"]
-    WK(["Worker: pages, API, MCP,<br/>cron every 6 h at :00,<br/>hourly at :17 (sites & exports)"])
+    WK(["Worker: pages, API, MCP,<br/>cron every 6 h at :00,<br/>hourly at :30 (sites & exports)"])
     D1[("D1: stations, photos,<br/>selections, purge_queue")]
     STG[("R2 pictures-staging, private<br/>1024 + 400 px kept + exports")]
     PIC[("R2 pictures, public<br/>+ the map sites file")]
@@ -243,16 +243,16 @@ flowchart LR
   LIVEAPI[/"API: stations/{id}, locations/{id}<br/>5 min memo, purged on change"/]
   COMMENTS[/"API: stations/{id}/comments,<br/>locations/{id}/comments<br/>5 min memo, purged on write"/]
   FEEDBACK[/"API: stations/{id}/feedback<br/>5 min memo, purged on write"/]
-  SITES[/"API: sites, with<br/>or without a photo"/]
-  ASK[/"nap confirmar.json:<br/>open questions"/]
+  MISSIONS[/"API: missions, every place<br/>that needs a photo or an answer"/]
 
   subgraph ND["nap-dashboard"]
     PH(["charger_photos.py<br/>in refresh.yml"])
   end
-  MODEL[/"R2 chargers.json: photo links,<br/>planned, toConfirm, stationAreas"/]
+  MODEL[/"R2 chargers.json: photo links,<br/>planned, toConfirm, questions, stationAreas"/]
   GHD(["Worker gh-dispatch"])
   NAPSITE(["postos site, in the browser"])
   OHMCP(["ohmigo-mcp & AI assistants"])
+  GAME(["Cabo Solto: site and Android app"])
 
   USER --> WK
   OSMLOGIN --> WK
@@ -266,24 +266,20 @@ flowchart LR
   WK --> LIVEAPI
   WK --> COMMENTS
   WK --> FEEDBACK
-  WK --> SITES
+  WK --> MISSIONS
 
   MAINAPI --> PH
   PH --> MODEL
 
   GHD -- "data: 02:49, 08:49, 14:49, 20:49" --> PH
   GHD -- "every hour :23" --> IMP
-  MODEL -- stations, no photos --> IMP --> D1
+  MODEL -- stations and questions, no photos --> IMP --> D1
   MODEL --> OHMCP
   LIVEAPI -- on opening site/location --> NAPSITE
   COMMENTS -- latest 3 on a site --> NAPSITE
   FEEDBACK -- on opening a site --> NAPSITE
-  SITES -- trip game --> NAPSITE
-  SITES -- trip game --> OHMCP
-  ASK -- trip game --> NAPSITE
-  ASK -- trip game --> USER
-  ASK -- trip game --> OHMCP
-  ASK -- "trip game over MCP, and which<br/>comments answer a question" --> WK
+  MISSIONS --> GAME
+  MISSIONS -- trip game --> OHMCP
   STATIC --> NAPSITE
   STATIC --> OHMCP
   PANO -- thumbnails --> NAPSITE
@@ -297,6 +293,7 @@ What to read from it:
 - **The loop carries no photos back.** olh'o'posto publishes photos, Postos PT links them into the model, and olh'o'posto's import reads stations from the model without taking any photo.
 - **Only olh'o'posto photos are used.** `charger_photos.py` reads olh'o'posto's API; third-party photos are neither linked nor copied, and Pages serves no `/photos/`.
 - **olh'o'posto is the only writer of photo data.** Postos PT only reads. The model carries links (the static link on `pictures.*` with `?v=<photo id>` for a main photo, the Panoramax thumbnail for the others), and the nap site also asks olh'o'posto's station and location JSON live when someone opens one, so a new photo shows in minutes.
+- **One list for the trip game.** olh'o'posto keeps each question on its station, from the model, and its `/api/v1/missions` says which places and questions the game has, their names and texts. Cabo Solto (web and Android) and both MCP servers show it as it is.
 - `panoramax.ocarroeletrico.com` is federated in `api.panoramax.xyz` (instance `olhoposto`, metadata harvested only; images stay on our server).
 - **The zone's Hotlink Protection** answers `403` to an image request whose `Referer` is another site, except on the hosts a Configuration Rule leaves open: `pictures.*` and `panoramax.*`, so ohmigo's readers, the federated Panoramax viewer (`api.panoramax.xyz`) and other sites' maps can show them, and `ohmigo.*`, `olhaoposto.*` and `ceme.*`, so assistants and search results can show their icons ([cloudflare-zone.md](cloudflare-zone.md)). `maptiles.*` stays covered: its sprites load for pages in the zone (the nap site and the olh'o'posto home page), and a local development server gets `403` for them.
 
@@ -311,7 +308,7 @@ Every published artifact, who writes it, who reads it, how often, and what stops
 | Archive history tables + manifest | AmpereArchive collector | nap `refresh.yml`, `hourly.yml` (DuckDB) | hourly | Versioned by path (`v1/`, as above). nap tests on synthetic data; `anchor_mismatch` must stay 0. |
 | R2 `/chargers.json` (network model) | nap `refresh.yml`, job `publish_r2` | ohmigo, olh'o'posto import, nap site, `healthz.yml` | 4×/day | `pipeline_guard`, `model_parity`, `validate_site`; `publish_r2` re-checks the model before the upload. Consumers check `SCHEMA` (ohmigo) or refuse mass removals (olh'o'posto). |
 | `site/data/*.json` | nap `pages.yml` | nap site | 4×/day | `validate_site`, `model_parity`, `stage_network` |
-| nap `site/data/confirmar.json` (the open questions about chargers) | nap `pages.yml` | nap site (`confirmar.html` and the trip game), olh'o'posto's trip page (browser), its MCP and its points for answers, ohmigo `trip.js` | 4×/day | Each reader checks that it has a list and otherwise goes on without questions: a trip of photos only, no points for an answer. The leads in it (`CNF-…`) need their author's credit wherever they show. No version. **No check across the repos.** |
+| `chargers.json` `questions` and `questionHints` (what people can answer on site about a station) | nap `to_confirm.py`, in `refresh.yml` | olh'o'posto import, which keeps them on every station they are about | with the model | Absent means no news: the importer keeps what it had, and also when a list looks cut. The ones with `lead` need their author's credit wherever they show. nap's own `confirmar.json` has the same questions for its "Por confirmar" page only: nobody else reads it |
 | R2 `/data/sites/<xx>.json.gz` | nap `hourly.yml`, job `publish_r2` | nap site (`uso.js`), ohmigo (`usage.js`), `healthz.yml` | hourly | `validate_site` checks the shard hash in Python and `uso.js`. nap's `test_site_history.py` and ohmigo's `test/usage.test.js` assert the same `(id, shard)` vectors. `publish_r2` re-checks the files before the upload. |
 | R2 `/changes.json` | nap `hourly.yml`, job `publish_r2` | nap site, `healthz.yml` | hourly | Same trust filters as the network artifact; `publish_r2` re-checks it before the upload |
 | `nap-static` artifact | nap `refresh.yml` (weekly) | nap `agents.yml` | weekly (Monday) | Workflow artifact handed off on `workflow_run` |
@@ -319,15 +316,16 @@ Every published artifact, who writes it, who reads it, how often, and what stops
 | olh'o'posto `stations/{id}`, `locations/{id}` | olh'o'posto Worker | nap site (browser), ohmigo, MCP clients | per request, 5 min memo purged on photo changes | The nap site keeps `sites.json`'s photos on any error and takes only images from `pictures.*` and `panoramax.*`. ohmigo accepts only those two hosts in the model. No version. |
 | olh'o'posto `stations/{id}/comments`, `locations/{id}/comments` | olh'o'posto Worker | nap site (browser), MCP clients | per request, 5 min memo purged on write | The nap site asks for the latest 3 on a site and drops the section on any error; an old id answers 301; public CORS JSON. No version. |
 | olh'o'posto `stations/{id}/feedback` | olh'o'posto Worker | nap site (browser), MCP clients | per request, 5 min memo purged on write | The nap site drops the block when the response is missing or not an object; an old id answers 301; public CORS JSON. No version. |
-| olh'o'posto `/api/v1/sites` (one point per station or location, with or without a photo) | olh'o'posto Worker cron, file in R2 `pictures` | olh'o'posto home page map and stats; the trip game on both sites (browser, and olh'o'posto's MCP straight from R2); ohmigo `trip.js` | rebuilt only when its D1 fingerprint changes or the file is missing (checked hourly), and once a day | Served from the last built file with an ETag and a 5 min cache; the object's R2 `customMetadata` carries the homepage photo and site coverage counts (read with `HEAD`). While the file is missing (before the first build, or after it is removed), the first request rebuilds it and the others get `503` with `Retry-After`, a temporary state that clients retry; the next hourly cron also rebuilds a missing file. Because it sits in `pictures`, the same file is also public on `pictures.*` under `_internal/`: not a contract, read the API. No version. |
+| olh'o'posto `/api/v1/sites` (one point per station or location, with or without a photo) | olh'o'posto Worker cron, file in R2 `pictures` | olh'o'posto home page map and stats; nap `to_confirm.py` (which leads already have a page) | rebuilt only when its D1 fingerprint changes or the file is missing (checked hourly), and once a day | Served from the last built file with an ETag and a 5 min cache; the object's R2 `customMetadata` carries the homepage photo and site coverage counts (read with `HEAD`). While the file is missing (before the first build, or after it is removed), the first request rebuilds it and the others get `503` with `Retry-After`, a temporary state that clients retry; the next hourly cron also rebuilds a missing file. Because it sits in `pictures`, the same file is also public on `pictures.*` under `_internal/`: not a contract, read the API. No version. |
+| olh'o'posto `/api/v1/missions` (every place the trip game sends people to, with its name and questions) | olh'o'posto Worker cron, same build as the sites file (`src/missions.ts`) | Cabo Solto site and Android app; olh'o'posto MCP (straight from R2) and ohmigo `trip.js` | with the sites file | The only place with rules about the game's places, questions, names and texts. `v` is the version of its shape, and readers refuse one they don't know: release them first. `CaboSolto/check.py --client` fails in each client's CI when it reads the sites file, `confirmar.json` or `chargers.json` for the game instead, and each one is tested on `CaboSolto/test/fixtures/missions.json`: every place, name and text must come out unchanged |
 | `pictures.*/<id>.jpg` | olh'o'posto Worker (on approval) | anyone: OSM, apps, nap (linked, not copied), ohmigo | on approval | Moderation; cache purge on change. Out of the zone's Hotlink Protection |
 | CEME `/v1` | CEME-v2 `api` | CEME web pages, ohmigo | per request | ohmigo cache, quota and breaker. **No contract test between the two repos.** |
 | CEME `PROMOS` network labels | CEME-v2 seed | ohmigo `promos.js` via `offers/networks.json` | per deploy | Runtime only: ohmigo's `/healthz` turns `degraded` when a promotion's label is missing from `networks.json` (`promoNetworksUnknown` with the token). No CI check across the two repos. |
 | Voltaria skills + `knowledge/` | Voltaria | ohmigo (submodule), OCarroEletrico and Renovaveis (submodule, `sourceSha`), plugin branch | per release (`vX.Y.Z`) | Semver on Voltaria. Dependabot bumps each consumer's submodule weekly to the newest `vX.Y.Z` tag; untagged commits never reach them. |
 | `offers/custofinal.json` | ohmigo `offers.yml` | ohmigo | weekly | PR reviewed by a person; required `test` check |
 | Basemap `portugal-*.pmtiles` + `current.json`, glyphs, sprites | nap `basemap-tiles.yml` | nap site ("detailed map"), olh'o'posto home page map | monthly | `current.json` pointer, range and CORS check after upload. `current.json` also names the nap site's power-grid overlay (`power`, `power-*.pmtiles`, built by the same workflow from Geofabrik's extract); each job rewrites only its own keys, and olh'o'posto reads only `pmtiles`. Both sites read `fonts/` and `sprites/v4/` by path and render with MapLibre GL, pmtiles and `@protomaps/basemaps`: nap pins committed copies by SHA-256, olh'o'posto takes them as npm `devDependencies` bumped by Dependabot. A new tile schema, sprite version or style major has to land in `basemap-tiles.yml` and both sites together. **No check across the repos.** |
-| D1 `stations`, `evses` | olh'o'posto import (also the sites to confirm, from the model's `toConfirm`) | olh'o'posto Worker | hourly (no-op when unchanged), and right after a `refresh.yml` that changed the model | `generatedAt` skip, mass-missing brakes for the stations and, apart, for the sites to confirm (limits in olh'o'posto `worker/scripts/lib/stations.ts` and `lib/construction.ts`), never deletes. An absent `toConfirm` keeps the last list |
-| Trip game: engine `volta.js` (site + MCP) | `CaboSolto`, tagged `vX.Y.Z` | `cabosolto.ocarroeletrico.com` (standalone site); olh'o'posto MCP and ohmigo MCP (`volta.js` only, as pinned `cabosolto/` submodule); Postos PT and olh'o'posto link and redirect to the site | Pages on push to `main`; MCP consumers bumped weekly by Dependabot | `CaboSolto/check.py` + `SHA256SUMS`, and its own tests. The engine reads `/api/v1/sites` and `confirmar.json` by position and field name, so a format change in either lands in `CaboSolto` first. |
+| D1 `stations`, `evses` | olh'o'posto import (also the sites to confirm, from the model's `toConfirm`, and what is asked about each station, from `questions`) | olh'o'posto Worker | hourly (no-op when unchanged), and right after a `refresh.yml` that changed the model | Skips a feed whose `generatedAt` it already imported, unless the import itself changed since (`IMPORT_VERSION`); mass-missing brakes for the stations and, apart, for the sites to confirm and the questions (limits in olh'o'posto `worker/scripts/lib/stations.ts`, `lib/construction.ts` and `lib/questions.ts`), never deletes. An absent `toConfirm` or `questions` keeps the last one |
+| Trip game: engine `volta.js` (site + MCP) | `CaboSolto`, tagged `vX.Y.Z` | `cabosolto.ocarroeletrico.com` (standalone site); olh'o'posto MCP and ohmigo MCP (`volta.js` only, as pinned `cabosolto/` submodule); Postos PT and olh'o'posto link and redirect to the site | Pages on push to `main`; MCP consumers bumped weekly by Dependabot | `CaboSolto/check.py` + `SHA256SUMS`, and its own tests. The Android app is in the same repo, with its own `android-vX.Y.Z` releases. The engine has no rules about places: they are in olh'o'posto's `/api/v1/missions`. |
 | Group page text and order, mascots, `install.js`, font | `Brand` (`group.json` and files), tagged `vX.Y.Z` | the 8 consumers (`CaboSolto`, `CEME`, `nap-dashboard`, `OCarroEletrico`, `ohmigo-mcp`, `OlhaOPosto`, `Renovaveis`, `voltaria`), as a pinned `brand/` submodule | per Brand release, bumped weekly by Dependabot | `Brand/check.py` + `SHA256SUMS`; each site's CI runs `brand/check.py --against` on the files it serves. |
 
 ## 5. Schedules: every cron and timer that moves data
@@ -346,7 +344,7 @@ What runs on its own, on each platform, and what it reads and writes. All times 
 | nap-dashboard | `healthz.yml` | `7,22,37,52 * * * *` (also `gh-dispatch`) | AmpereArchive's R2 files, ohmigo, CEME, Panoramax, R2 `proximacentauri` | opens, updates or closes one issue |
 | nap-dashboard | `basemap-tiles.yml` | `17 3 9 * *` (9th of each month) | the latest Protomaps planet build; Geofabrik's Portugal extract | new `portugal-*.pmtiles`, `power-*.pmtiles` + `current.json` in R2 `basemap` |
 | nap-dashboard | `pages.yml` | none: dispatched by `refresh.yml`, or push to `site/**`, `brand`, `facts.md`, `errors.md`, `novidades.md`, `Agents-outputs/insights-results.json`, `pages.yml` | newest trusted `network` artifact | the Pages site and `site/data`; IndexNow on push |
-| OlhaOPosto | `import-stations.yml` | `23 * * * *` (also `gh-dispatch`) | R2 `chargers.json` | D1 (only changed rows; no-op when `generatedAt` is unchanged) |
+| OlhaOPosto | `import-stations.yml` | `23 * * * *` (also `gh-dispatch`) | R2 `chargers.json` | D1 (only changed rows; no-op when `generatedAt` is unchanged, unless the import itself changed since: `IMPORT_VERSION`) |
 | ohmigo-mcp | `offers.yml` | `0 7 * * 1` | the community price blog | a PR changing `offers/custofinal.json` (a person merges) |
 | OCarroEletrico | `pages.yml` | `17 5 * * 1` (and on push) | Voltaria submodule, `incentives.json` dated by build day | ocarroeletrico.com |
 | OCarroEletrico | `links.yml` | `41 6 * * 1` | every external link in the site | a failed run when a link breaks |
@@ -383,7 +381,7 @@ Zerops has one real crontab entry. The rest of the scheduled work runs as timers
 | Resource | Schedule | What it does |
 | --- | --- | --- |
 | Worker `olhaoposto` cron trigger | `0 */6 * * *` | In order, sharing one subrequest budget: retries photo hides that failed halfway and follows Panoramax auto-hide reports (`takedown.ts`); a batch of pseudonym credit rewrites (`credit.ts`); what the merges of stations under construction left (`construction.ts`); relocates published photos whose gallery changed, only when `relocate_pending` is set (`relocate.ts`); syncs Panoramax tags after photo moves (`move.ts`); drains queued CDN cache purges (`publish.ts`); purges soft-deleted comments (`comments.ts`) and check-ins (`feedback.ts`); sweeps private staging copies of rejected photos left behind by R2 failures (`photos.ts`); purges expired OAuth grants from KV (`oauth.ts`) |
-| Worker `olhaoposto` cron trigger | `17 * * * *` | Runs `refreshSites` and `refreshExports`: reads a cheap fingerprint from D1 (last import, station and manual-station edits, published-photo counter, published or lost main photos, hidden photos) and rebuilds the map's sites file (with homepage stats in R2 `customMetadata`) in R2 `pictures` only when it changed or is missing, plus once a day (`sites.ts`); rebuilds pre-computed `/api/v1/photos.json` on generation change and daily `/sitemap.xml` in R2 `pictures-staging` (`exports.ts`) |
+| Worker `olhaoposto` cron trigger | `30 * * * *`, right after the import (`:23`) | Runs `refreshSites` and `refreshExports`: reads a cheap fingerprint from D1 (last import, station and manual-station edits, published-photo counter, published or lost main photos, hidden photos) and rebuilds the map's sites file (with homepage stats in R2 `customMetadata`) and the trip game's list in R2 `pictures` only when it changed or is missing, plus once a day (`sites.ts`); rebuilds pre-computed `/api/v1/photos.json` on generation change and daily `/sitemap.xml` in R2 `pictures-staging` (`exports.ts`) |
 | Worker `gh-dispatch` cron trigger | `0,7,15,22,23,30,37,45,49,52 * * * *` | Starts with `workflow_dispatch`: `osm-watch.yml` (every 15 min), `hourly.yml` (`:07`), `healthz.yml` (`:07`, `:22`, `:37`, `:52`), olh'o'posto `import-stations.yml` (`:23`), the `refresh.yml` data runs (`:49` at 02, 08, 14 and 20) and its weekly report (Monday `06:00`). The table is in nap-dashboard `workers/dispatch/src/targets.js` |
 | Cache rules (`pictures`, `maptiles`, `panoramax`) | time-based, not cron | 30-day edge TTL on the static buckets; freshness comes from purges and from `current.json`, which is never cached |
 
@@ -392,7 +390,7 @@ R2 lifecycle and retention: `ampere-archive` expires `raw/` after 7 days and has
 ### How the clocks line up
 
 - **The day's data arrives four times, OSM edits sooner.** `refresh.yml` data runs start four times a day, and `osm-watch.yml` asks for an extra OSM build when the PT OSM changes. Each data run uploads `chargers.json` to R2 and dispatches `pages.yml`. The olh'o'posto import (`:23`) and ohmigo's hourly check pick up the new model within the next hour.
-- **Every hour**, in order: `:07` nap `hourly.yml`, `:17` Panoramax `db refresh` and the olh'o'posto Worker's hourly cron (`refreshSites`/`refreshExports`), `:23` olh'o'posto import. `hourly.yml` writes straight to R2 and does not touch Pages; each of its two products goes out on its own, so a fresh `changes.json` doesn't mean fresh shards. A gate job skips a run when both are recent enough.
+- **Every hour**, in order: `:07` nap `hourly.yml`, `:17` Panoramax `db refresh`, `:23` olh'o'posto import, `:30` the olh'o'posto Worker's hourly cron (`refreshSites`/`refreshExports`), which puts what the import changed on the map and in the game's list. `hourly.yml` writes straight to R2 and does not touch Pages; each of its two products goes out on its own, so a fresh `changes.json` doesn't mean fresh shards. A gate job skips a run when both are recent enough.
 - **Every Monday**: `04:13` Voltaria link check, `05:17` ocarroeletrico.com rebuild and `_OCE` sentinel, `05:37` renovaveis.net rebuild, `06:00` nap weekly report (then the agent), `06:41` ocarroeletrico.com link check, `06:53` renovaveis.net link check, `07:00` offers scrape.
 - **Shared writers are few and known.** D1 has two scheduled writers, the hourly import and the Worker's 6-hour cron, and both run station merges through the same `src/merge.ts`. Users write it too, through the Worker. Panoramax's Postgres has three writers: the API, the picture worker and the hourly `db refresh`, which rewrites the low-zoom grid table. nap's Pages site has one writer, `pages.yml`, whose `pages` concurrency group queues deploys instead of cancelling them.
 - **The collector is the only clock that never stops.** A missed minute is a gap in the history, which `polls` records. Every other job catches up on its next run.
@@ -406,6 +404,7 @@ These are already followed in the code. Breaking one is how the projects drifted
 - Status history lives only in **AmpereArchive**.
 - Rule and incentive text and vehicle specifications (`knowledge/vehicles/`) live only in **Voltaria**; the site and ohmigo never edit it.
 - Photo data is written only by **olh'o'posto**.
+- Which places and questions the trip game has, their names and texts, are decided only in **olh'o'posto** (`worker/src/missions.ts`); every client shows its list as it is.
 - ohmigo is stateless: no database, no user data.
 
-A format change goes to the producer first, with a `SCHEMA` bump when it is incompatible, and the consumers follow.
+A format change is decided and written in the producer first, with a `SCHEMA` bump when it is incompatible, and the consumers follow. Release in the other order when readers refuse a version they don't know, as with `/api/v1/missions`: first the readers that take both, then the producer.
