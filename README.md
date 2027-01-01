@@ -22,7 +22,7 @@ Twelve repositories: nine product and service repositories plus three shared one
 | **voltaria** (`Voltaria`) | Agent Skills about EV rules in Portugal, the single source of that text | GitHub (submodule + releases), Pages |
 | **OCarroEletrico** | `ocarroeletrico.com`: Voltaria rewritten for drivers | GitHub Pages + Actions |
 | **Renovaveis** (Renováveis) | `renovaveis.net`: the Voltaria skills about renewable energy, rewritten for people | GitHub Pages + Actions |
-| **CaboSolto** (*Caça aos Postos*) | `cabosolto.ocarroeletrico.com`: standalone trip-game site and shared `volta.js` engine (pinned as `cabosolto/` by MCP servers) | GitHub Pages + Actions (`vX.Y.Z` tags + Dependabot) |
+| **CaboSolto** (*Caça aos Postos*) | `cabosolto.ocarroeletrico.com`: standalone trip-game site and shared `volta.js` engine (pinned as `cabosolto/` by MCP servers), and the Android app, which also sends photos and answers to olh'o'posto | GitHub Pages + Actions (`vX.Y.Z` tags + Dependabot); app as GitHub releases (`android-vX.Y.Z`) |
 | **Brand** (shared) | Brand guides (`VOZ`, `MASCOTES`, `NOMES`, `DESIGN`) and shared kit (`group.json`, mascots, `install.js`, Nunito) consumed as a pinned `brand/` submodule | GitHub (`vX.Y.Z` tags + Dependabot) |
 | **Architecture** (shared) | Cross-project data dependencies, infrastructure overview, Zerops/Cloudflare runbooks and hubs spec (this repo) | GitHub |
 | **.github** (shared) | Shared CI: the DCO, CLA and IndexNow workflows the other repos call by SHA | GitHub Actions (`vX.Y.Z` tags + Dependabot) |
