@@ -166,7 +166,7 @@ Public repos run Actions minutes for free; AmpereArchive is private and only run
 | CaboSolto | `pages.yml`, `release.yml` | push; `vX.Y.Z` tag | Site + IndexNow; validates tag + checks + engine tests | GitHub OIDC (`pages: write`) |
 | CaboSolto | `android.yml` | push, PRs touching `android/` or the shared fixtures | Tests, lint and build of the Android app; keeps a test APK (`cabosolto-prototipo`) | none |
 | CaboSolto | `android-release.yml`, `android-latest.yml` | push to `main` that raises `appVersion`; a release published or edited | Builds, signs and publishes the app (`android-vX.Y.Z`); keeps the newest app as GitHub's "latest" release, which `download.ocarroeletrico.com` sends people to | `android-release` environment |
-| Android | `android.yml`, `dco.yml` | push to `main`; PRs touching `core/`, `ui-kit/`, `apps/`, `scripts/`, `gradle/` or the workflow | Structure and Voltaria-bundle checks (pinned Voltaria checkout), core unit tests, `lintRelease` + `assembleRelease` of `carro`, `renovaveis` and `cabosolto` (unsigned: no signing keys yet); DCO via the shared workflow | none |
+| Android | `android.yml`, `dco.yml` | push to `main`; PRs touching `core/`, `ui-kit/`, `apps/`, `scripts/`, `gradle/`, `brand`, `voltaria`, `.gitmodules` or the workflow | Structure and Voltaria-bundle checks (against the pinned `voltaria/` submodule), core unit tests, `lintRelease` + `assembleRelease` of `carro`, `renovaveis` and `cabosolto` (unsigned: no signing keys yet); DCO via the shared workflow | none |
 | Brand | `checks.yml`, `dco.yml`, `release.yml` | push, PRs; `vX.Y.Z` tag | `check.py` + `SHA256SUMS`; DCO via the shared workflow; validates tag + `check.py` | none |
 | Architecture | `dco.yml` | PRs | DCO via the shared workflow | none |
 | `.github` | `indexnow.yml`, `dco-check.yml`, `cla.yml` | `workflow_call` only | The shared copies the other repos call by SHA. The DCO script always comes from this repo, never from the caller's PR | none of their own; CLA callers pass theirs |
@@ -270,7 +270,7 @@ Names only. Values are in the platform's secret store, never in a repo.
 | --- | --- |
 | Zerops `collector` | `R2_ACCOUNT_ID`, `R2_BUCKET`, `R2_ACCESS_KEY_ID`, `R2_SECRET_ACCESS_KEY`, optional `NAP_CONTACT` |
 | Zerops CEME `api` | `JWT_SECRET`, `DATABASE_APP_URL`, `CEME_API_KEY` (+ `CEME_API_KEY_RATE_LIMIT`); `DATABASE_MIGRATE_URL` used only in `initCommands` and stripped via `env -u` |
-| Zerops `mcp` | `CEME_API_KEY`, `DATASET_URL`, `HEALTHZ_TOKEN`, `OHMIGO_SESSION_SECRET` (required in production for `/api/v1/*`), optional `ARCHIVE_STATUS_URL`, `OPENAI_APPS_CHALLENGE`, `SITE_USAGE_URL`, `CEME_API_URL`, `API_POW_BITS`, `API_QUOTE_RPM`, `API_SESSION_TTL_SECONDS` |
+| Zerops `mcp` | `CEME_API_KEY`, `DATASET_URL`, `HEALTHZ_TOKEN`, `OHMIGO_SESSION_SECRET` (required in production for `/api/v1/*`), optional `ARCHIVE_STATUS_URL`, `OPENAI_APPS_CHALLENGE`, `SITE_USAGE_URL`, `CEME_API_URL` (non-secret `/api/v1/*` tuning: `API_POW_BITS`, `API_QUOTE_RPM`, `API_SESSION_RPM`, `API_SESSION_TTL_SECONDS`, `OHMIGO_TRUST_PROXY`) |
 | Zerops `pano` | `FS_URL` (R2 keys inside), `FLASK_SECRET_KEY` |
 | Worker `olhaoposto` | `PANORAMAX_TOKEN`, `PANORAMAX_REPORT_KEY`, `OSM_CLIENT_ID`, `OSM_CLIENT_SECRET`, `TURNSTILE_SECRET`, `TURNSTILE_SITEKEY`, `CF_CACHE_PURGE_TOKEN`, `CF_ZONE_ID` |
 | Worker `gh-dispatch` | `DISPATCH_APP_PRIVATE_KEY` (variable `DISPATCH_APP_CLIENT_ID`): key of a GitHub App with Actions read and write on nap-dashboard and OlhaOPosto only |
@@ -278,7 +278,7 @@ Names only. Values are in the platform's secret store, never in a repo.
 | ohmigo-mcp Actions | optional `ANTHROPIC_API_KEY` for `evals.yml` (variable `OFFERS_APP_CLIENT_ID`) |
 | OlhaOPosto Actions | `CLOUDFLARE_API_TOKEN`, `CLOUDFLARE_ACCOUNT_ID` |
 | CaboSolto Actions, environment `android-release` (only `main`) | `ANDROID_KEYSTORE`, `ANDROID_KEYSTORE_PASSWORD` (variable `ANDROID_CERT_SHA256`): the Android app's signing key |
-| Android Actions | none yet: the signing keys for `carro` and `renovaveis` are not created; `cabosolto` must reuse its existing key (see the repository's `README.md`) |
+| Android Actions | none yet: `scripts/new-key.sh <carro\|renovaveis>` creates per-app `main`-only environments (`android-release-<app>`) before the first release; `cabosolto` must reuse its existing key (see the repository's `README.md`) |
 | Voltaria Actions | none (variable `SYNC_APP_CLIENT_ID`) |
 | `_OCE` Actions | `AMPEREARCHIVE_DEPLOY_KEY` (read-only deploy key of AmpereArchive; variable `OCE_APP_CLIENT_ID`) |
 
