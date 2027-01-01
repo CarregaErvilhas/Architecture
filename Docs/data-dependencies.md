@@ -1,6 +1,6 @@
 # Data dependencies
 
-How data moves between the thirteen repositories of the O Carro Elétrico group (ten product/service repositories plus `Brand`, `Architecture` and `.github`, grouped by `_OCE`). The nodes that matter are the **published artifacts** (files and APIs other projects read), not the repos: a change to one of them is a cross-project change.
+How data moves between the thirteen repositories of the O Carro Elétrico group (ten product/service repositories plus `Brand`, `Architecture` and `.github`, grouped by `_OCE`; Android is not yet a `_OCE` submodule). The nodes that matter are the **published artifacts** (files and APIs other projects read), not the repos: a change to one of them is a cross-project change.
 
 Three diagrams, one per data family, then the contract table that every diagram edge refers to. Diagrams are Mermaid flowcharts in UML component style: rounded boxes are services or jobs, cylinders are stores, parallelograms are published artifacts, dashed edges are optional or fallback reads.
 
@@ -47,7 +47,6 @@ flowchart LR
 
   subgraph OH["ohmigo-mcp"]
     MCP(["MCP server + HTTP API, Zerops"])
-    HAPI[/"HTTP /api/v1/*<br/>session + quote"/]
   end
   subgraph OOP["OlhaOPosto"]
     IMP(["import-stations.yml"])
@@ -162,6 +161,7 @@ flowchart LR
 
   subgraph OH["ohmigo-mcp"]
     MCP(["MCP server, Zerops"])
+    HAPI[/"HTTP /api/v1/*<br/>session + quote"/]
     OFF[/"offers/custofinal.json,<br/>manual.json, networks.json"/]
     SCR(["offers.yml<br/>scrape to PR"])
   end
@@ -340,7 +340,7 @@ Every published artifact, who writes it, who reads it, how often, and what stops
 | `voltaria.ocarroeletrico.com/<app>/voltaria-bundle-v1.json.gz` (schema 1; not published yet) | Voltaria release (planned) | Android apps (`carro`, `renovaveis`), at most weekly with ETag | on app open, at most weekly | Unknown `schema`, incomplete bundle or one built for another app is refused and the old copy stays; the seed in the APK is built from a pinned Voltaria commit and checked in CI |
 | `download.ocarroeletrico.com/versions.json` (not published yet) | direct release of the Android apps | Android apps (`ui-kit` `DirectUpdater`) | on app open only: every 8 h for 48 h after an install, then 24 h until day 5, then at most every 7 days | ETag; SHA-256 of the APK checked before installing. No signing keys exist yet |
 | CEME `PROMOS` network labels | CEME-v2 seed | ohmigo `promos.js` via `offers/networks.json` | per deploy | Runtime only: ohmigo's `/healthz` turns `degraded` when a promotion's label is missing from `networks.json` (`promoNetworksUnknown` with the token). No CI check across the two repos. |
-| Voltaria skills + `knowledge/` | Voltaria | ohmigo (submodule), OCarroEletrico and Renovaveis (submodule, `sourceSha`), Android apps via the bundle row above, plugin branch | per release (`vX.Y.Z`) | Semver on Voltaria. Dependabot bumps each consumer's submodule weekly to the newest `vX.Y.Z` tag; untagged commits never reach them. |
+| Voltaria skills + `knowledge/` | Voltaria | ohmigo (submodule), OCarroEletrico and Renovaveis (submodule, `sourceSha`), Android apps via the bundle row above (a pinned commit, not a submodule), plugin branch | per release (`vX.Y.Z`) | Semver on Voltaria. Dependabot bumps each submodule consumer weekly to the newest `vX.Y.Z` tag; untagged commits never reach them. Android's seed is rebuilt by `scripts/build-voltaria-bundle.py` from the pinned commit its CI checks, so its pin moves by hand in that repository, not by Dependabot. |
 | `offers/custofinal.json` | ohmigo `offers.yml` | ohmigo | weekly | PR reviewed by a person; required `test` check |
 | Basemap `portugal-*.pmtiles` + `current.json`, glyphs, sprites | nap `basemap-tiles.yml` | nap site ("detailed map"), olh'o'posto home page map, Cabo Solto site and Android app (streets under the trip and the map), Android monorepo `core/network` map readers | monthly | `current.json` pointer, range and CORS check after upload. `current.json` also names the nap site's power-grid overlay (`power`, `power-*.pmtiles`, built by the same workflow from Geofabrik's extract); each job rewrites only its own keys, and olh'o'posto reads only `pmtiles`. Both sites read `fonts/` and `sprites/v4/` by path and render with MapLibre GL, pmtiles and `@protomaps/basemaps`: nap pins committed copies by SHA-256, olh'o'posto takes them as npm `devDependencies` bumped by Dependabot. A new tile schema, sprite version or style major has to land in `basemap-tiles.yml` and every reader together: Cabo Solto reads the PMTiles with code of its own (`site/streets.js`, `android/core` `Streets.kt`), with no map library. Installed apps follow `current.json` too and can't be changed from here: a new schema that the old reader can't draw leaves them without streets until they update. **No check across the repos.** |
 | D1 `stations`, `evses` | olh'o'posto import (also the sites to confirm, from the model's `toConfirm`, and what is asked about each station, from `questions`) | olh'o'posto Worker | hourly (no-op when unchanged), and right after a `refresh.yml` that changed the model | Skips a feed whose `generatedAt` it already imported, unless the import itself changed since (`IMPORT_VERSION`); mass-missing brakes for the stations and, apart, for the sites to confirm and the questions (limits in olh'o'posto `worker/scripts/lib/stations.ts`, `lib/construction.ts` and `lib/questions.ts`), never deletes. An absent `toConfirm` or `questions` keeps the last one |

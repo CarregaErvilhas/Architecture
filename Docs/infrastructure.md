@@ -10,7 +10,7 @@ No IDs, IPs or account names live here on purpose. Look them up in the Zerops an
 flowchart TB
   subgraph GH["GitHub"]
     direction TB
-    REPOS[("14 repos: _OCE + 13 submodules<br/>12 public, _OCE and AmpereArchive private")]
+    REPOS[("14 repos: _OCE + 12 submodules + Android (not yet in _OCE)<br/>12 public, _OCE and AmpereArchive private")]
     GHA(["Actions<br/>CI, shared workflows, pipelines,<br/>scrapes, imports, submodule sync"])
     PAGES(["Pages<br/>ocarroeletrico.com, renovaveis.net, voltaria.*, postos.*, cabosolto.*"])
   end
