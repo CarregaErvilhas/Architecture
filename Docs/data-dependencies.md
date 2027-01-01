@@ -1,6 +1,6 @@
 # Data dependencies
 
-How data moves between the twelve repositories of the O Carro Elétrico group (nine product/service repositories plus `Brand`, `Architecture` and `.github`, grouped by `_OCE`). The nodes that matter are the **published artifacts** (files and APIs other projects read), not the repos: a change to one of them is a cross-project change.
+How data moves between the thirteen repositories of the O Carro Elétrico group (ten product/service repositories plus `Brand`, `Architecture` and `.github`, grouped by `_OCE`). The nodes that matter are the **published artifacts** (files and APIs other projects read), not the repos: a change to one of them is a cross-project change.
 
 Three diagrams, one per data family, then the contract table that every diagram edge refers to. Diagrams are Mermaid flowcharts in UML component style: rounded boxes are services or jobs, cylinders are stores, parallelograms are published artifacts, dashed edges are optional or fallback reads.
 
@@ -46,7 +46,8 @@ flowchart LR
   TILES[/"R2 basemap<br/>portugal-*.pmtiles, power-*.pmtiles<br/>+ current.json"/]
 
   subgraph OH["ohmigo-mcp"]
-    MCP(["MCP server, Zerops"])
+    MCP(["MCP server + HTTP API, Zerops"])
+    HAPI[/"HTTP /api/v1/*<br/>session + quote"/]
   end
   subgraph OOP["OlhaOPosto"]
     IMP(["import-stations.yml"])
@@ -55,6 +56,7 @@ flowchart LR
   end
   WEB(["postos site in the browser"])
   OWEB(["olh'o'posto home page<br/>in the browser"])
+  AN1(["Android apps<br/>core/network"])
 
   NAPS --> COL
   NAPI --> COL
@@ -105,6 +107,7 @@ flowchart LR
 
   SDATA --> WEB
   SHARDS --> WEB
+  MODEL --> AN1
   CHG --> WEB
   STATUS --> WEB
   TILES --> WEB
@@ -169,6 +172,10 @@ flowchart LR
     RBUILD(["pages.yml"])
   end
   OTHER(["nap-dashboard & OlhaOPosto<br/>sites"])
+  subgraph AN["Android"]
+    AQ(["core/pricing: OhmigoClient, CemeClient"])
+    AB(["Android apps<br/>ui-kit, bundle reader, apps"])
+  end
 
   LAW -. authors rewrite .-> SK
   LAW -. authors rewrite .-> KN
@@ -201,6 +208,13 @@ flowchart LR
   API --> V1
   V1 --> CWEB
   V1 -- API key, cache, breaker --> MCP
+  V1 -- "Bearer web session, /v1/*" --> AQ
+  MCP --> HAPI
+  HAPI -- "Bearer session, 15 km cell batch" --> AQ
+  SK -. "build-voltaria-bundle.py, pinned commit" .-> AB
+  KN -. "build-voltaria-bundle.py, pinned commit" .-> AB
+  KV -. "build-voltaria-bundle.py, pinned commit" .-> AB
+  KIT -- brand/ submodule, Dependabot weekly --> AB
 
   BLOG --> SCR
   SCR -- "Mon 07:00 (GitHub cron)" --> OFF --> MCP
@@ -211,6 +225,8 @@ flowchart LR
 What to read from it:
 
 - **CEME-v2 owns energy-price math** (TAR, OMIE, time zones, VAT). ohmigo calls `/v1/simulate`, `/v1/tariffs` and `/v1/promos` and never recomputes.
+- **The Android apps do not recompute prices either.** `core/pricing` asks ohmigo `POST /api/v1/quote` (which runs the same `quote.js` as `/mcp`) and CEME `/v1/*`, and shows the answer as it comes. Quotes use the canonical 15 km cell batch of `site_ids`, never coordinates or vehicle nicknames.
+- **The Android apps carry a Voltaria bundle, not the submodule.** `scripts/build-voltaria-bundle.py` compiles the selected skills, incentives and vehicle catalogue from a pinned Voltaria commit into `assets/voltaria-bundle-v1.json.gz`, and CI checks the seed against that commit. A weekly ETag refresh reads `voltaria.ocarroeletrico.com/<app>/voltaria-bundle-v1.json.gz` (publisher not built yet); an unknown `schema`, an incomplete bundle or one built for another app is refused and the old copy stays.
 - **Voltaria and Brand are consumed as pinned submodules.** Dependabot bumps each consumer weekly to the newest `vX.Y.Z` tag (not the tip of `main`), so an untagged commit never reaches consumers.
 - **A Voltaria skill is found by name, never by path.** The area folder is only where it lives, so moving a skill to another area breaks nobody. Renaming a skill is a major.
 - **Each site lists the Voltaria skills it publishes**, in its own repo (`GROUPS` in OCarroEletrico `scripts/oce.py` and in Renovaveis `scripts/core.py`). Voltaria carries no per-site flags. A skill a site hasn't decided on is a warning there, not a failure, and a new site follows the same pattern.
@@ -304,29 +320,32 @@ Every published artifact, who writes it, who reads it, how often, and what stops
 | NAP DATEX II feeds (external) | the NAP | collector, ohmigo, nap `refresh` | static ~daily, status ~every minute | Each parser has its own guards. The same synthetic fixture set (SHA-checked, byte-identical) runs in all three repos' tests; known differences are marked expected-fail. |
 | Archive current status | AmpereArchive collector | nap site (browser), ohmigo, nap refresh (optional) | ~every minute | Versioned by path: `v1/` changes only with an incompatible format, so a breaking change goes to `v2/` while readers stay on `v1/`. Consumers check age and the DATEX II status list. |
 | Archive history tables + manifest | AmpereArchive collector | nap `refresh.yml`, `hourly.yml` (DuckDB) | hourly | Versioned by path (`v1/`, as above). nap tests on synthetic data; `anchor_mismatch` must stay 0. |
-| R2 `/chargers.json` (network model) | nap `refresh.yml`, job `publish_r2` | ohmigo, olh'o'posto import, nap site, `healthz.yml` | 4×/day | `pipeline_guard`, `model_parity`, `validate_site`; `publish_r2` re-checks the model before the upload. Consumers check `SCHEMA` (ohmigo) or refuse mass removals (olh'o'posto). |
+| R2 `/chargers.json` (network model) | nap `refresh.yml`, job `publish_r2` | ohmigo, olh'o'posto import, nap site, `healthz.yml`, Android apps (`core/network`, which checks `SCHEMA`) | 4×/day | `pipeline_guard`, `model_parity`, `validate_site`; `publish_r2` re-checks the model before the upload. Consumers check `SCHEMA` (ohmigo) or refuse mass removals (olh'o'posto). |
 | `site/data/*.json` | nap `pages.yml` | nap site | 4×/day | `validate_site`, `model_parity`, `stage_network` |
 | `chargers.json` `questions` and `questionHints` (what people can answer on site about a station) | nap `to_confirm.py`, in `refresh.yml` | olh'o'posto import, which keeps them on every station they are about | with the model | Absent means no news: the importer keeps what it had, and also when a list looks cut. The ones with `lead` need their author's credit wherever they show. nap's own `confirmar.json` has the same questions for its "Por confirmar" page only: nobody else reads it |
 | R2 `/data/sites/<xx>.json.gz` | nap `hourly.yml`, job `publish_r2` | nap site (`uso.js`), ohmigo (`usage.js`), `healthz.yml` | hourly | `validate_site` checks the shard hash in Python and `uso.js`. nap's `test_site_history.py` and ohmigo's `test/usage.test.js` assert the same `(id, shard)` vectors. `publish_r2` re-checks the files before the upload. |
 | R2 `/changes.json` | nap `hourly.yml`, job `publish_r2` | nap site, `healthz.yml` | hourly | Same trust filters as the network artifact; `publish_r2` re-checks it before the upload |
 | olh'o'posto `main-photos`, `photos.json` | olh'o'posto Worker (hourly cron pre-builds `photos.json` in R2 `pictures-staging`, `src/exports.ts`) | nap `charger_photos.py` | `main-photos` on demand; `photos.json` rebuilt hourly on change (D1 fallback if missing) | nap keeps the last copy when the API fails. No version. Hides and removals advance the generation, drop the old R2 object and purge `/api/v1/photos.json` at once; other changes land on the next hourly run |
-| olh'o'posto `stations/{id}`, `locations/{id}` | olh'o'posto Worker | nap site (browser), ohmigo, MCP clients | per request, 5 min memo purged on photo changes | The nap site keeps `sites.json`'s photos on any error and takes only images from `pictures.*` and `panoramax.*`. ohmigo accepts only those two hosts in the model. No version. |
-| olh'o'posto `stations/{id}/comments`, `locations/{id}/comments` | olh'o'posto Worker | nap site (browser), MCP clients | per request, 5 min memo purged on write | The nap site asks for the latest 3 on a site and drops the section on any error; an old id answers 301; public CORS JSON. No version. |
+| olh'o'posto `stations/{id}`, `locations/{id}` | olh'o'posto Worker | nap site (browser), ohmigo, MCP clients, Android apps (only when a station is opened) | per request, 5 min memo purged on photo changes | The nap site keeps `sites.json`'s photos on any error and takes only images from `pictures.*` and `panoramax.*`. ohmigo accepts only those two hosts in the model. No version. |
+| olh'o'posto `stations/{id}/comments`, `locations/{id}/comments` | olh'o'posto Worker | nap site (browser), MCP clients, Android apps (when a station's comments are opened) | per request, 5 min memo purged on write | The nap site asks for the latest 3 on a site and drops the section on any error; an old id answers 301; public CORS JSON. No version. |
 | olh'o'posto `stations/{id}/feedback` | olh'o'posto Worker | nap site (browser), MCP clients | per request, 5 min memo purged on write | The nap site drops the block when the response is missing or not an object; an old id answers 301; public CORS JSON. No version. |
 | olh'o'posto `/api/v1/sites` (one point per station or location, with or without a photo) | olh'o'posto Worker cron, file in R2 `pictures` | olh'o'posto home page map and stats; nap `to_confirm.py` (which leads already have a page) | rebuilt only when its D1 fingerprint changes or the file is missing (checked hourly), and once a day | Served from the last built file with an ETag and a 5 min cache; the object's R2 `customMetadata` carries the homepage photo and site coverage counts (read with `HEAD`). While the file is missing (before the first build, or after it is removed), the first request rebuilds it and the others get `503` with `Retry-After`, a temporary state that clients retry; the next hourly cron also rebuilds a missing file. Because it sits in `pictures`, the same file is also public on `pictures.*` under `_internal/`: not a contract, read the API. No version. |
-| olh'o'posto `/api/v1/missions` (every place the trip game sends people to, with its name and questions) | olh'o'posto Worker cron, same build as the sites file (`src/missions.ts`) | Cabo Solto site and Android app; olh'o'posto MCP (straight from R2) and ohmigo `trip.js` | with the sites file | The only place with rules about the game's places, questions, names and texts. `v` is the version of its shape, and readers refuse one they don't know: release them first. `CaboSolto/check.py --client` fails in each client's CI when it reads the sites file, `confirmar.json` or `chargers.json` for the game instead, and each one is tested on `CaboSolto/test/fixtures/missions.json`: every place, name and text must come out unchanged |
+| olh'o'posto `/api/v1/missions` (every place the trip game sends people to, with its name and questions) | olh'o'posto Worker cron, same build as the sites file (`src/missions.ts`) | Cabo Solto site and Android app; Android monorepo `core/oop`; olh'o'posto MCP (straight from R2) and ohmigo `trip.js` | with the sites file | The only place with rules about the game's places, questions, names and texts. `v` is the version of its shape, and readers refuse one they don't know: release them first. `CaboSolto/check.py --client` fails in each client's CI when it reads the sites file, `confirmar.json` or `chargers.json` for the game instead, and each one is tested on `CaboSolto/test/fixtures/missions.json`: every place, name and text must come out unchanged |
 | olh'o'posto sign-in and sending for the app (`/auth/app`, `/auth/app/token`; `POST /api/v1/photos`, `/photos/large`, `/stations/{id}/comments`) | olh'o'posto Worker (`src/appauth.ts`) | Cabo Solto Android app, with a token that only has `photos:send` and `comments:send` | on demand | Installed apps can't be changed from here: old versions have to keep working, so release the Worker first and only add. The app's blurring follows the upload page's modules: change both together. **No check across the repos.** |
 | Postos PT `data/basemap.json` (main roads and places) | nap `refresh.yml` | nap site map; Cabo Solto Android app (radar, downloaded whole) | with the site | Postos PT documents it as the site's own working data, free to change with the front end, but installed apps read it too: a change of shape leaves them without that map until they update. **No check across the repos.** |
 | `cabosolto.*/.well-known/assetlinks.json` | `CaboSolto` `site/` | Android, to open shared trip links in the app | with the site | Has the fingerprint of the app's signing key |
 | `pictures.*/<id>.jpg` | olh'o'posto Worker (on approval) | anyone: OSM, apps, nap (linked, not copied), ohmigo | on approval | Moderation; cache purge on change. Out of the zone's Hotlink Protection |
-| CEME `/v1` | CEME-v2 `api` | CEME web pages, ohmigo | per request | ohmigo cache, quota and breaker. **No contract test between the two repos.** |
+| CEME `/v1` | CEME-v2 `api` | CEME web pages, ohmigo, Android apps (`core/pricing` `CemeClient`) | per request | ohmigo cache, quota and breaker. **No contract test between the two repos.** |
+| ohmigo `/api/v1/*` (`GET /session/challenge`, `POST /session`, `POST /quote`) | ohmigo `src/api.js` | Android apps (`core/pricing` `OhmigoClient`) | per request | Anonymous 24 h session after a SHA-256 micro proof of work; per-`sid` rate limit; strict body (no coordinates, no nicknames, at most 25 `site_ids` = one 15 km cell batch); same `quote.js` as `/mcp`, and ohmigo's parity test compares both to the cent. `OHMIGO_SESSION_SECRET` must be set in production or `/api/v1/*` answers `503` |
+| `voltaria.ocarroeletrico.com/<app>/voltaria-bundle-v1.json.gz` (schema 1; not published yet) | Voltaria release (planned) | Android apps (`carro`, `renovaveis`), at most weekly with ETag | on app open, at most weekly | Unknown `schema`, incomplete bundle or one built for another app is refused and the old copy stays; the seed in the APK is built from a pinned Voltaria commit and checked in CI |
+| `download.ocarroeletrico.com/versions.json` (not published yet) | direct release of the Android apps | Android apps (`ui-kit` `DirectUpdater`) | on app open only: every 8 h for 48 h after an install, then 24 h until day 5, then at most every 7 days | ETag; SHA-256 of the APK checked before installing. No signing keys exist yet |
 | CEME `PROMOS` network labels | CEME-v2 seed | ohmigo `promos.js` via `offers/networks.json` | per deploy | Runtime only: ohmigo's `/healthz` turns `degraded` when a promotion's label is missing from `networks.json` (`promoNetworksUnknown` with the token). No CI check across the two repos. |
-| Voltaria skills + `knowledge/` | Voltaria | ohmigo (submodule), OCarroEletrico and Renovaveis (submodule, `sourceSha`), plugin branch | per release (`vX.Y.Z`) | Semver on Voltaria. Dependabot bumps each consumer's submodule weekly to the newest `vX.Y.Z` tag; untagged commits never reach them. |
+| Voltaria skills + `knowledge/` | Voltaria | ohmigo (submodule), OCarroEletrico and Renovaveis (submodule, `sourceSha`), Android apps via the bundle row above, plugin branch | per release (`vX.Y.Z`) | Semver on Voltaria. Dependabot bumps each consumer's submodule weekly to the newest `vX.Y.Z` tag; untagged commits never reach them. |
 | `offers/custofinal.json` | ohmigo `offers.yml` | ohmigo | weekly | PR reviewed by a person; required `test` check |
-| Basemap `portugal-*.pmtiles` + `current.json`, glyphs, sprites | nap `basemap-tiles.yml` | nap site ("detailed map"), olh'o'posto home page map, Cabo Solto site and Android app (streets under the trip and the map) | monthly | `current.json` pointer, range and CORS check after upload. `current.json` also names the nap site's power-grid overlay (`power`, `power-*.pmtiles`, built by the same workflow from Geofabrik's extract); each job rewrites only its own keys, and olh'o'posto reads only `pmtiles`. Both sites read `fonts/` and `sprites/v4/` by path and render with MapLibre GL, pmtiles and `@protomaps/basemaps`: nap pins committed copies by SHA-256, olh'o'posto takes them as npm `devDependencies` bumped by Dependabot. A new tile schema, sprite version or style major has to land in `basemap-tiles.yml` and every reader together: Cabo Solto reads the PMTiles with code of its own (`site/streets.js`, `android/core` `Streets.kt`), with no map library. Installed apps follow `current.json` too and can't be changed from here: a new schema that the old reader can't draw leaves them without streets until they update. **No check across the repos.** |
+| Basemap `portugal-*.pmtiles` + `current.json`, glyphs, sprites | nap `basemap-tiles.yml` | nap site ("detailed map"), olh'o'posto home page map, Cabo Solto site and Android app (streets under the trip and the map), Android monorepo `core/network` map readers | monthly | `current.json` pointer, range and CORS check after upload. `current.json` also names the nap site's power-grid overlay (`power`, `power-*.pmtiles`, built by the same workflow from Geofabrik's extract); each job rewrites only its own keys, and olh'o'posto reads only `pmtiles`. Both sites read `fonts/` and `sprites/v4/` by path and render with MapLibre GL, pmtiles and `@protomaps/basemaps`: nap pins committed copies by SHA-256, olh'o'posto takes them as npm `devDependencies` bumped by Dependabot. A new tile schema, sprite version or style major has to land in `basemap-tiles.yml` and every reader together: Cabo Solto reads the PMTiles with code of its own (`site/streets.js`, `android/core` `Streets.kt`), with no map library. Installed apps follow `current.json` too and can't be changed from here: a new schema that the old reader can't draw leaves them without streets until they update. **No check across the repos.** |
 | D1 `stations`, `evses` | olh'o'posto import (also the sites to confirm, from the model's `toConfirm`, and what is asked about each station, from `questions`) | olh'o'posto Worker | hourly (no-op when unchanged), and right after a `refresh.yml` that changed the model | Skips a feed whose `generatedAt` it already imported, unless the import itself changed since (`IMPORT_VERSION`); mass-missing brakes for the stations and, apart, for the sites to confirm and the questions (limits in olh'o'posto `worker/scripts/lib/stations.ts`, `lib/construction.ts` and `lib/questions.ts`), never deletes. An absent `toConfirm` or `questions` keeps the last one |
 | Trip game: engine `volta.js` (site + MCP) | `CaboSolto`, tagged `vX.Y.Z` | `cabosolto.ocarroeletrico.com` (standalone site); olh'o'posto MCP and ohmigo MCP (`volta.js` only, as pinned `cabosolto/` submodule); Postos PT and olh'o'posto link and redirect to the site | Pages on push to `main`; MCP consumers bumped weekly by Dependabot | `CaboSolto/check.py` + `SHA256SUMS`, and its own tests. The Android app is in the same repo, with its own `android-vX.Y.Z` releases. The engine has no rules about places: they are in olh'o'posto's `/api/v1/missions`. |
-| Group page text and order, mascots, `install.js`, font | `Brand` (`group.json` and files), tagged `vX.Y.Z` | the 8 consumers (`CaboSolto`, `CEME`, `nap-dashboard`, `OCarroEletrico`, `ohmigo-mcp`, `OlhaOPosto`, `Renovaveis`, `voltaria`), as a pinned `brand/` submodule | per Brand release, bumped weekly by Dependabot | `Brand/check.py` + `SHA256SUMS`; each site's CI runs `brand/check.py --against` on the files it serves. |
+| Group page text and order, mascots, `install.js`, font | `Brand` (`group.json` and files), tagged `vX.Y.Z` | the 9 consumers (`Android`, `CaboSolto`, `CEME`, `nap-dashboard`, `OCarroEletrico`, `ohmigo-mcp`, `OlhaOPosto`, `Renovaveis`, `voltaria`), as a pinned `brand/` submodule | per Brand release, bumped weekly by Dependabot | `Brand/check.py` + `SHA256SUMS`; each site's CI runs `brand/check.py --against` on the files it serves. |
 
 ## 5. Schedules: every cron and timer that moves data
 

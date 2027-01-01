@@ -10,7 +10,7 @@ No IDs, IPs or account names live here on purpose. Look them up in the Zerops an
 flowchart TB
   subgraph GH["GitHub"]
     direction TB
-    REPOS[("13 repos: _OCE + 12 submodules<br/>11 public, _OCE and AmpereArchive private")]
+    REPOS[("14 repos: _OCE + 13 submodules<br/>12 public, _OCE and AmpereArchive private")]
     GHA(["Actions<br/>CI, shared workflows, pipelines,<br/>scrapes, imports, submodule sync"])
     PAGES(["Pages<br/>ocarroeletrico.com, renovaveis.net, voltaria.*, postos.*, cabosolto.*"])
   end
@@ -73,7 +73,7 @@ Cron times are UTC. The native `schedule` crons of the dispatched workflows stay
 | `cabosolto.ocarroeletrico.com` | Cabo Solto (*Caça aos Postos*) standalone trip-game site (PT at `/`, EN at `/en/`) | GitHub Pages (CaboSolto) | `pages.yml`: push to `main` |
 | `ceme.ocarroeletrico.com` | CEME simulator and `/v1` API | Zerops `CEME` → `api` | Zerops webhook on push to `main` |
 | OMIE statistics domain (separate zone) | `/omie` page, same `api` service picked by `Host` | Zerops `CEME` → `api` | same |
-| `ohmigo.ocarroeletrico.com` | MCP server at `/mcp`, landing and legal pages | Zerops `ohmigo-mcp` → `mcp` | Zerops webhook on push to `main` |
+| `ohmigo.ocarroeletrico.com` | MCP server at `/mcp`, HTTP pricing API at `/api/v1/*`, landing and legal pages | Zerops `ohmigo-mcp` → `mcp` | Zerops webhook on push to `main` |
 | `ohmigo.renovaveis.net` (in the `renovaveis.net` zone) | ohmigo's landing page about energy at home. Same process as the row above, which picks the page by the `Host` header; no `/mcp` here | Zerops `ohmigo-mcp` → `mcp` | with `ohmigo.ocarroeletrico.com` |
 | `olhaoposto.ocarroeletrico.com` | olh'o'posto pages, API, MCP | Cloudflare Worker + D1 + KV | Workers Builds on push to `main` touching `worker/` |
 | `pictures.ocarroeletrico.com` | Static photo links | R2 `pictures` custom domain, no Worker | written by the Worker on approval |
@@ -81,6 +81,7 @@ Cron times are UTC. The native `schedule` crons of the dispatched workflows stay
 | AmpereArchive public host | Current status and history, read-only, one path prefix only | R2 custom domain on the archive bucket | written by the collector |
 | `maptiles.ocarroeletrico.com` | Basemap and power-grid pmtiles, glyphs, sprites | R2 `basemap` custom domain | `basemap-tiles.yml`, monthly |
 | `download.ocarroeletrico.com/cabosolto.apk` | The newest Cabo Solto app for Android: redirects to the signed APK in the GitHub release | Cloudflare redirect rule, no origin | by hand ([cloudflare-zone.md](cloudflare-zone.md#redirect-rules)) |
+| `download.ocarroeletrico.com/ocarroeletrico.apk`, `/versions.json` | Planned direct download and update manifest of the **Android** apps. Not published yet: the signing keys do not exist and no release workflow is set up | not deployed | — |
 | `proximacentauri.ocarroeletrico.com` | The only public copy of Postos PT's network model, 24 h changes and usage shards; CORS open for `GET`/`HEAD` | R2 `proximacentauri` custom domain | written by the `publish_r2` jobs of `refresh.yml` and `hourly.yml` |
 
 The collector has no public route; its `/healthz` is for the Zerops checks.
@@ -165,6 +166,7 @@ Public repos run Actions minutes for free; AmpereArchive is private and only run
 | CaboSolto | `pages.yml`, `release.yml` | push; `vX.Y.Z` tag | Site + IndexNow; validates tag + checks + engine tests | GitHub OIDC (`pages: write`) |
 | CaboSolto | `android.yml` | push, PRs touching `android/` or the shared fixtures | Tests, lint and build of the Android app; keeps a test APK (`cabosolto-prototipo`) | none |
 | CaboSolto | `android-release.yml`, `android-latest.yml` | push to `main` that raises `appVersion`; a release published or edited | Builds, signs and publishes the app (`android-vX.Y.Z`); keeps the newest app as GitHub's "latest" release, which `download.ocarroeletrico.com` sends people to | `android-release` environment |
+| Android | `android.yml`, `dco.yml` | push to `main`; PRs touching `core/`, `ui-kit/`, `apps/`, `scripts/`, `gradle/` or the workflow | Structure and Voltaria-bundle checks (pinned Voltaria checkout), core unit tests, `lintRelease` + `assembleRelease` of `carro`, `renovaveis` and `cabosolto` (unsigned: no signing keys yet); DCO via the shared workflow | none |
 | Brand | `checks.yml`, `dco.yml`, `release.yml` | push, PRs; `vX.Y.Z` tag | `check.py` + `SHA256SUMS`; DCO via the shared workflow; validates tag + `check.py` | none |
 | Architecture | `dco.yml` | PRs | DCO via the shared workflow | none |
 | `.github` | `indexnow.yml`, `dco-check.yml`, `cla.yml` | `workflow_call` only | The shared copies the other repos call by SHA. The DCO script always comes from this repo, never from the caller's PR | none of their own; CLA callers pass theirs |
@@ -209,6 +211,7 @@ flowchart LR
     OC["OCarroEletrico<br/>DCO + IndexNow + brand/ + voltaria/"]
     RE["Renovaveis<br/>DCO + IndexNow + brand/ + voltaria/"]
     AA["AmpereArchive (private)<br/>DCO (manual) + ci.yml"]
+    AN["Android<br/>DCO + brand/ + android.yml"]
   end
 
   SHCI -- dco-check.yml@SHA --> ND
@@ -219,6 +222,7 @@ flowchart LR
   SHCI -- dco-check.yml@SHA --> VO
   SHCI -- dco-check.yml@SHA --> BR
   SHCI -- dco-check.yml@SHA --> ARCH
+  SHCI -- dco-check.yml@SHA --> AN
   SHCI -- cla.yml@SHA --> OH
   SHCI -- cla.yml@SHA --> CE
   SHCI -- indexnow.yml@SHA --> ND
@@ -232,6 +236,7 @@ flowchart LR
   BR -- Dependabot weekly --> CE
   BR -- Dependabot weekly --> OOP
   BR -- Dependabot weekly --> CS
+  BR -- Dependabot weekly --> AN
   BR -- Dependabot weekly --> OC
   BR -- Dependabot weekly --> VO
   BR -- Dependabot weekly --> RE
@@ -264,7 +269,7 @@ Names only. Values are in the platform's secret store, never in a repo.
 | --- | --- |
 | Zerops `collector` | `R2_ACCOUNT_ID`, `R2_BUCKET`, `R2_ACCESS_KEY_ID`, `R2_SECRET_ACCESS_KEY`, optional `NAP_CONTACT` |
 | Zerops CEME `api` | `JWT_SECRET`, `DATABASE_APP_URL`, `CEME_API_KEY` (+ `CEME_API_KEY_RATE_LIMIT`); `DATABASE_MIGRATE_URL` used only in `initCommands` and stripped via `env -u` |
-| Zerops `mcp` | `CEME_API_KEY`, `DATASET_URL`, `HEALTHZ_TOKEN`, optional `ARCHIVE_STATUS_URL`, `OPENAI_APPS_CHALLENGE`, `SITE_USAGE_URL`, `CEME_API_URL` |
+| Zerops `mcp` | `CEME_API_KEY`, `DATASET_URL`, `HEALTHZ_TOKEN`, `OHMIGO_SESSION_SECRET` (required in production for `/api/v1/*`), optional `ARCHIVE_STATUS_URL`, `OPENAI_APPS_CHALLENGE`, `SITE_USAGE_URL`, `CEME_API_URL`, `API_POW_BITS`, `API_QUOTE_RPM`, `API_SESSION_TTL_SECONDS` |
 | Zerops `pano` | `FS_URL` (R2 keys inside), `FLASK_SECRET_KEY` |
 | Worker `olhaoposto` | `PANORAMAX_TOKEN`, `PANORAMAX_REPORT_KEY`, `OSM_CLIENT_ID`, `OSM_CLIENT_SECRET`, `TURNSTILE_SECRET`, `TURNSTILE_SITEKEY`, `CF_CACHE_PURGE_TOKEN`, `CF_ZONE_ID` |
 | Worker `gh-dispatch` | `DISPATCH_APP_PRIVATE_KEY` (variable `DISPATCH_APP_CLIENT_ID`): key of a GitHub App with Actions read and write on nap-dashboard and OlhaOPosto only |
@@ -272,6 +277,7 @@ Names only. Values are in the platform's secret store, never in a repo.
 | ohmigo-mcp Actions | optional `ANTHROPIC_API_KEY` for `evals.yml` (variable `OFFERS_APP_CLIENT_ID`) |
 | OlhaOPosto Actions | `CLOUDFLARE_API_TOKEN`, `CLOUDFLARE_ACCOUNT_ID` |
 | CaboSolto Actions, environment `android-release` (only `main`) | `ANDROID_KEYSTORE`, `ANDROID_KEYSTORE_PASSWORD` (variable `ANDROID_CERT_SHA256`): the Android app's signing key |
+| Android Actions | none yet: the signing keys for `carro` and `renovaveis` are not created; `cabosolto` must reuse its existing key (see the repository's `README.md`) |
 | Voltaria Actions | none (variable `SYNC_APP_CLIENT_ID`) |
 | `_OCE` Actions | `AMPEREARCHIVE_DEPLOY_KEY` (read-only deploy key of AmpereArchive; variable `OCE_APP_CLIENT_ID`) |
 
@@ -289,6 +295,7 @@ The same `CEME_API_KEY` value sits in two Zerops projects (CEME issues it, ohmig
 | D1 | D1 Time Travel (a platform feature; retention not checked here) | Stations rebuild from the feed; users, moderation decisions and points do not |
 | Repos | GitHub | — |
 | Signing key of the Cabo Solto Android app | The maintainer's own copies ([`android/README.md`](https://github.com/CarregaErvilhas/CaboSolto/blob/main/android/README.md)) | GitHub's copy can't be read back. **Without the key no installed app can be updated** |
+| Signing keys of the Android apps (`carro`, `renovaveis`) | **Not created yet.** The maintainer keeps each key's backup, as with Cabo Solto | Until they exist the apps are not released and CI builds unsigned APKs. `cabosolto` must keep the existing Cabo Solto key |
 
 ## 8. Where the infra is documented today
 
@@ -298,6 +305,7 @@ The same `CEME_API_KEY` value sits in two Zerops projects (CEME issues it, ohmig
 - OlhaOPosto: `Docs/infra.md` (Panoramax on Zerops) and `Docs/cloudflare.md` (olh'o'posto's own Cloudflare resources).
 - nap-dashboard: `docs/workflows.md` (workflows, secrets, basemap).
 - Shared CI (IndexNow, DCO, CLA): `.github` `README.md`.
+- Android apps: the `Android` repository's `README.md` (apps, Voltaria bundle builder, signing keys) and `AGENTS.md`.
 - Zerops exposure runbook and zone-wide Cloudflare rules: the public `CarregaErvilhas/Architecture` repo, `Docs/zerops-exposure.md` and `Docs/cloudflare-zone.md`. The per-service docs above keep only their own service and link there.
 
 This file is the first place that shows all of it together.

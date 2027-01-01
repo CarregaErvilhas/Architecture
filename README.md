@@ -1,6 +1,6 @@
 # Architecture of the O Carro Elétrico group
 
-Twelve repositories: nine product and service repositories plus three shared ones (**Brand**, **Architecture** and **.github**), grouped by `_OCE` as git submodules. This repo is the one place that describes how they fit together. Each project documents only its own part and links here.
+Thirteen repositories: ten product and service repositories plus three shared ones (**Brand**, **Architecture** and **.github**), grouped by `_OCE` as git submodules. This repo is the one place that describes how they fit together. Each project documents only its own part and links here.
 
 | File | What it answers |
 | --- | --- |
@@ -10,7 +10,7 @@ Twelve repositories: nine product and service repositories plus three shared one
 | [Docs/cloudflare-zone.md](Docs/cloudflare-zone.md) | The zone-wide Cloudflare rules, what each is for and who depends on it |
 | [Docs/hubs.md](Docs/hubs.md) | How charging sites are grouped into station areas |
 
-## The twelve repositories in one line each
+## The thirteen repositories in one line each
 
 | Repository | What it is | Runs on |
 | --- | --- | --- |
@@ -22,12 +22,13 @@ Twelve repositories: nine product and service repositories plus three shared one
 | **voltaria** (`Voltaria`) | Agent Skills about EV rules in Portugal, the single source of that text | GitHub (submodule + releases), Pages |
 | **OCarroEletrico** | `ocarroeletrico.com`: Voltaria rewritten for drivers | GitHub Pages + Actions |
 | **Renovaveis** (Renováveis) | `renovaveis.net`: the Voltaria skills about renewable energy, rewritten for people | GitHub Pages + Actions |
-| **CaboSolto** (*Caça aos Postos*) | `cabosolto.ocarroeletrico.com`: standalone trip-game site and shared `volta.js` engine (pinned as `cabosolto/` by MCP servers), and the Android app, which also sends photos and answers to olh'o'posto | GitHub Pages + Actions (`vX.Y.Z` tags + Dependabot); app as GitHub releases (`android-vX.Y.Z`) |
+| **CaboSolto** (*Caça aos Postos*) | `cabosolto.ocarroeletrico.com`: standalone trip-game site and shared `volta.js` engine (pinned as `cabosolto/` by MCP servers), and the current Android app, which also sends photos and answers to olh'o'posto; its trip radar and Android Auto are moving to **Android** | GitHub Pages + Actions (`vX.Y.Z` tags + Dependabot); app as GitHub releases (`android-vX.Y.Z`) |
+| **Android** | Multi-app Android monorepo: shared plain-Kotlin engine (`core/*`), Material 3 Adaptive `ui-kit`, and the apps **O Carro Elétrico** (driver mega app, Modo Simples and Modo Completo), **Renováveis** (energy at home) and the Cabo Solto migration skeleton. Prices come from ohmigo `/api/v1/quote` and CEME `/v1/*`; guides come from a Voltaria bundle built into the APK | GitHub Actions (`android.yml`, `dco.yml`); direct APK (unsigned release builds in CI until the signing keys exist) |
 | **Brand** (shared) | Brand guides (`VOZ`, `MASCOTES`, `NOMES`, `DESIGN`) and shared kit (`group.json`, mascots, `install.js`, Nunito) consumed as a pinned `brand/` submodule | GitHub (`vX.Y.Z` tags + Dependabot) |
 | **Architecture** (shared) | Cross-project data dependencies, infrastructure overview, Zerops/Cloudflare runbooks and hubs spec (this repo) | GitHub |
 | **.github** (shared) | Shared CI: the DCO, CLA and IndexNow workflows the other repos call by SHA | GitHub Actions (`vX.Y.Z` tags + Dependabot) |
 
-`_OCE` is the umbrella repository that tracks all twelve repositories' `main` branches as git submodules. `.github` is in its `shared-ci/` folder, because `_OCE` has a `.github` of its own.
+`_OCE` is the umbrella repository that tracks the group's repositories' `main` branches as git submodules. `.github` is in its `shared-ci/` folder, because `_OCE` has a `.github` of its own.
 
 ## How to keep this repo true
 
