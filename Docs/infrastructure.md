@@ -211,8 +211,10 @@ flowchart LR
     OC["OCarroEletrico<br/>DCO + IndexNow + brand/ + voltaria/"]
     RE["Renovaveis<br/>DCO + IndexNow + brand/ + voltaria/"]
     AA["AmpereArchive (private)<br/>DCO (manual) + ci.yml"]
-    AN["Android<br/>DCO + brand/ + android.yml"]
   end
+
+  %% Not yet a submodule of _OCE: kept outside the REPOS boundary the _OCE edge points to.
+  AN["Android (not yet tracked by _OCE)<br/>DCO + brand/ + android.yml"]
 
   SHCI -- dco-check.yml@SHA --> ND
   SHCI -- dco-check.yml@SHA --> OOP
