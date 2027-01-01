@@ -194,7 +194,7 @@ flowchart LR
   end
 
   subgraph APPS["GitHub App Write Boundaries"]
-    PAPP["PUSH_APP<br/>nap-dashboard: refresh + agents publish"]
+    PAPP["PUSH_APP<br/>nap-dashboard: refresh publish"]
     OAPP["OFFERS_APP<br/>ohmigo-mcp: weekly offers PR"]
     SAPP["SYNC_APP<br/>voltaria: monthly vehicle data PR"]
     UAPP["OCE_APP<br/>_OCE: daily submodule pointers"]
