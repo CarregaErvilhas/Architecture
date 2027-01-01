@@ -88,7 +88,7 @@ The rules share one entry point ruleset: writing the whole ruleset replaces ever
 
 Single redirects send a few old or convenience subdomains (OMIE data, operator list, simulators, the old CEME name) elsewhere. Their targets are in the dashboard.
 
-`download.ocarroeletrico.com/cabosolto.apk` is one too: a proxied host with no origin (`AAAA` `100::`), whose rule sends the newest Cabo Solto APK's download on to CaboSolto's latest GitHub release, so that Cloudflare's analytics count it. **Don't remove the rule or change its path:** the install page uses it, and so do the updates of every installed app from 0.8.1 on. Any other path on the host fails, having no origin. Check: `curl -sIL` on the address ends in `200` with type `application/vnd.android.package-archive`.
+`download.ocarroeletrico.com/cabosolto.apk` is one too: a proxied host with no origin (`AAAA` `100::`), whose rule sends the newest Cabo Solto APK's download on to CaboSolto's latest GitHub release. **Don't remove the rule or change its path:** the install page uses it, and so do the updates of every installed app from 0.8.1 on. Any other path on the host fails, having no origin. Check: `curl -sIL` on the address ends in `200` with type `application/vnd.android.package-archive`.
 
 ## Proxy limits
 
