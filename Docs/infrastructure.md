@@ -10,7 +10,7 @@ No IDs, IPs or account names live here on purpose. Look them up in the Zerops an
 flowchart TB
   subgraph GH["GitHub"]
     direction TB
-    REPOS[("14 repos: _OCE + 12 submodules + Android (not yet in _OCE)<br/>12 public, _OCE and AmpereArchive private")]
+    REPOS[("14 repos: _OCE + 13 submodules<br/>12 public, _OCE and AmpereArchive private")]
     GHA(["Actions<br/>CI, shared workflows, pipelines,<br/>scrapes, imports, submodule sync"])
     PAGES(["Pages<br/>ocarroeletrico.com, renovaveis.net, voltaria.*, postos.*, cabosolto.*"])
   end
@@ -211,10 +211,8 @@ flowchart LR
     OC["OCarroEletrico<br/>DCO + IndexNow + brand/ + voltaria/"]
     RE["Renovaveis<br/>DCO + IndexNow + brand/ + voltaria/"]
     AA["AmpereArchive (private)<br/>DCO (manual) + ci.yml"]
+    AN["Android<br/>DCO + brand/ + voltaria/ + android.yml"]
   end
-
-  %% Not yet a submodule of _OCE: kept outside the REPOS boundary the _OCE edge points to.
-  AN["Android (not yet tracked by _OCE)<br/>DCO + brand/ + android.yml"]
 
   SHCI -- dco-check.yml@SHA --> ND
   SHCI -- dco-check.yml@SHA --> OOP
@@ -246,6 +244,7 @@ flowchart LR
   VO -- Dependabot weekly --> OH
   VO -- Dependabot weekly --> OC
   VO -- Dependabot weekly --> RE
+  VO -- Dependabot weekly --> AN
 
   CS -- "cabosolto/ (vX.Y.Z)<br/>Dependabot weekly" --> OH
   CS -- "cabosolto/ (vX.Y.Z)<br/>Dependabot weekly" --> OOP
