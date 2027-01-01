@@ -73,8 +73,8 @@ Cron times are UTC. The native `schedule` crons of the dispatched workflows stay
 | `cabosolto.ocarroeletrico.com` | Cabo Solto (*Caça aos Postos*) standalone trip-game site (PT at `/`, EN at `/en/`) | GitHub Pages (CaboSolto) | `pages.yml`: push to `main` |
 | `ceme.ocarroeletrico.com` | CEME simulator and `/v1` API | Zerops `CEME` → `api` | Zerops webhook on push to `main` |
 | OMIE statistics domain (separate zone) | `/omie` page, same `api` service picked by `Host` | Zerops `CEME` → `api` | same |
-| `ohmigo.ocarroeletrico.com` | MCP server at `/mcp`, HTTP pricing API at `/api/v1/*`, landing and legal pages | Zerops `ohmigo-mcp` → `mcp` | Zerops webhook on push to `main` |
-| `ohmigo.renovaveis.net` (in the `renovaveis.net` zone) | ohmigo's landing page about energy at home. Same process as the row above, which picks the page by the `Host` header; no `/mcp` here | Zerops `ohmigo-mcp` → `mcp` | with `ohmigo.ocarroeletrico.com` |
+| `ohmigo.ocarroeletrico.com` | MCP server at `/mcp`, HTTP pricing API at `/api/v1/*` ([cloudflare-zone.md](cloudflare-zone.md#page-features)), landing and legal pages | Zerops `ohmigo-mcp` → `mcp` | Zerops webhook on push to `main` |
+| `ohmigo.renovaveis.net` (in the `renovaveis.net` zone) | ohmigo's landing page about energy at home. Same process as the row above, which picks the page by the `Host` header; no `/mcp` or `/api/v1/*` here | Zerops `ohmigo-mcp` → `mcp` | with `ohmigo.ocarroeletrico.com` |
 | `olhaoposto.ocarroeletrico.com` | olh'o'posto pages, API, MCP | Cloudflare Worker + D1 + KV | Workers Builds on push to `main` touching `worker/` |
 | `pictures.ocarroeletrico.com` | Static photo links | R2 `pictures` custom domain, no Worker | written by the Worker on approval |
 | `panoramax.ocarroeletrico.com` | Panoramax instance (federated in `api.panoramax.xyz` as `olhoposto`) | Zerops `Panoramax` → `pano` | Zerops webhook on push to `main` |
@@ -166,7 +166,7 @@ Public repos run Actions minutes for free; AmpereArchive is private and only run
 | CaboSolto | `pages.yml`, `release.yml` | push; `vX.Y.Z` tag | Site + IndexNow; validates tag + checks + engine tests | GitHub OIDC (`pages: write`) |
 | CaboSolto | `android.yml` | push, PRs touching `android/` or the shared fixtures | Tests, lint and build of the Android app; keeps a test APK (`cabosolto-prototipo`) | none |
 | CaboSolto | `android-release.yml`, `android-latest.yml` | push to `main` that raises `appVersion`; a release published or edited | Builds, signs and publishes the app (`android-vX.Y.Z`); keeps the newest app as GitHub's "latest" release, which `download.ocarroeletrico.com` sends people to | `android-release` environment |
-| Android | `android.yml`, `dco.yml` | push to `main`; PRs touching `core/`, `ui-kit/`, `apps/`, `scripts/`, `gradle/`, `brand`, `voltaria`, `.gitmodules` or the workflow | Structure and Voltaria-bundle checks (against the pinned `voltaria/` submodule), core unit tests, `lintRelease` + `assembleRelease` of `carro`, `renovaveis` and `cabosolto` (unsigned: no signing keys yet); DCO via the shared workflow | none |
+| Android | `android.yml`, `dco.yml` | `android.yml`: push to `main` and PRs touching `core/`, `ui-kit/`, `apps/`, `scripts/`, `gradle/`, root Gradle files, `brand`, `voltaria`, `.gitmodules` or the workflow; `dco.yml`: PRs | Structure, mascot-vector and Voltaria-bundle checks (against the pinned `voltaria/` submodule), core unit tests, `lintRelease` + `assembleRelease` of `carro`, `renovaveis` and `cabosolto` (unsigned: no signing keys yet), plus debug test APKs (`ocarroeletrico-debug-apks` for `carro` and `renovaveis`); DCO via the shared workflow | none |
 | Brand | `checks.yml`, `dco.yml`, `release.yml` | push, PRs; `vX.Y.Z` tag | `check.py` + `SHA256SUMS`; DCO via the shared workflow; validates tag + `check.py` | none |
 | Architecture | `dco.yml` | PRs | DCO via the shared workflow | none |
 | `.github` | `indexnow.yml`, `dco-check.yml`, `cla.yml` | `workflow_call` only | The shared copies the other repos call by SHA. The DCO script always comes from this repo, never from the caller's PR | none of their own; CLA callers pass theirs |
@@ -270,7 +270,7 @@ Names only. Values are in the platform's secret store, never in a repo.
 | --- | --- |
 | Zerops `collector` | `R2_ACCOUNT_ID`, `R2_BUCKET`, `R2_ACCESS_KEY_ID`, `R2_SECRET_ACCESS_KEY`, optional `NAP_CONTACT` |
 | Zerops CEME `api` | `JWT_SECRET`, `DATABASE_APP_URL`, `CEME_API_KEY` (+ `CEME_API_KEY_RATE_LIMIT`); `DATABASE_MIGRATE_URL` used only in `initCommands` and stripped via `env -u` |
-| Zerops `mcp` | `CEME_API_KEY`, `DATASET_URL`, `HEALTHZ_TOKEN`, `OHMIGO_SESSION_SECRET` (required in production for `/api/v1/*`), optional `ARCHIVE_STATUS_URL`, `OPENAI_APPS_CHALLENGE`, `SITE_USAGE_URL`, `CEME_API_URL` (non-secret `/api/v1/*` tuning: `API_POW_BITS`, `API_QUOTE_RPM`, `API_SESSION_RPM`, `API_SESSION_TTL_SECONDS`, `OHMIGO_TRUST_PROXY`) |
+| Zerops `mcp` | `CEME_API_KEY`, `DATASET_URL`, `HEALTHZ_TOKEN`, `OHMIGO_SESSION_SECRET` (required in production for `/api/v1/*`), optional `ARCHIVE_STATUS_URL`, `OPENAI_APPS_CHALLENGE`, `SITE_USAGE_URL`, `CEME_API_URL` (`NODE_ENV=production` and `OHMIGO_TRUST_PROXY` are set as non-secret runtime env in `zerops.yml`; optional non-secret tuning: `API_POW_BITS`, `API_QUOTE_RPM`, `API_SESSION_RPM`, `API_SESSION_TTL_SECONDS`) |
 | Zerops `pano` | `FS_URL` (R2 keys inside), `FLASK_SECRET_KEY` |
 | Worker `olhaoposto` | `PANORAMAX_TOKEN`, `PANORAMAX_REPORT_KEY`, `OSM_CLIENT_ID`, `OSM_CLIENT_SECRET`, `TURNSTILE_SECRET`, `TURNSTILE_SITEKEY`, `CF_CACHE_PURGE_TOKEN`, `CF_ZONE_ID` |
 | Worker `gh-dispatch` | `DISPATCH_APP_PRIVATE_KEY` (variable `DISPATCH_APP_CLIENT_ID`): key of a GitHub App with Actions read and write on nap-dashboard and OlhaOPosto only |
