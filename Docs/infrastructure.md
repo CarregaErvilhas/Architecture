@@ -29,7 +29,6 @@ flowchart TB
     WAF(["WAF custom rules, 6 cache rules,<br/>1 rate-limit rule (/mcp), Access, Turnstile"])
     WK(["Worker olhaoposto<br/>rate-limit bindings (wrangler.json) + crons every 6 h at :00<br/>and hourly at :30 (map sites)"])
     WD(["Worker gh-dispatch<br/>cron 0,7,15,22,23,30,37,45,49,52, no route"])
-    WDL(["Worker download<br/>counts app downloads, redirects to GitHub"])
     D1KV[("D1 pictures (EU) + KV olhaoposto-oauth")]
     R2[("R2: ampere-archive, pictures,<br/>pictures-staging, panoramax, basemap,<br/>proximacentauri, entropy-of-the-map")]
   end
@@ -46,7 +45,6 @@ flowchart TB
   DNS --> PAGES
   DNS -- AAAA only, proxied + Access Policy --> ZE
   DNS --> WAF --> WK
-  WAF --> WDL
   DNS -- custom domains (TLS 1.3) --> R2
 
   WK <--> D1KV
@@ -82,7 +80,7 @@ Cron times are UTC. The native `schedule` crons of the dispatched workflows stay
 | `panoramax.ocarroeletrico.com` | Panoramax instance (federated in `api.panoramax.xyz` as `olhoposto`) | Zerops `Panoramax` → `pano` | Zerops webhook on push to `main` |
 | AmpereArchive public host | Current status and history, read-only, one path prefix only | R2 custom domain on the archive bucket | written by the collector |
 | `maptiles.ocarroeletrico.com` | Basemap and power-grid pmtiles, glyphs, sprites | R2 `basemap` custom domain | `basemap-tiles.yml`, monthly |
-| `download.ocarroeletrico.com` | Downloads of the Cabo Solto Android app: counts each one and redirects to the signed APK in the GitHub release | Cloudflare Worker `download` | `wrangler deploy` by hand, from CaboSolto `workers/download/` |
+| `download.ocarroeletrico.com/cabosolto.apk` | The newest Cabo Solto app for Android: redirects to the signed APK in the GitHub release | Cloudflare redirect rule, no origin | by hand ([cloudflare-zone.md](cloudflare-zone.md#redirect-rules)) |
 | `proximacentauri.ocarroeletrico.com` | The only public copy of Postos PT's network model, 24 h changes and usage shards; CORS open for `GET`/`HEAD` | R2 `proximacentauri` custom domain | written by the `publish_r2` jobs of `refresh.yml` and `hourly.yml` |
 
 The collector has no public route; its `/healthz` is for the Zerops checks.
@@ -127,7 +125,6 @@ One account, one main zone on the **Free plan**, plus a second zone for the OMIE
 | `entropy-of-the-map` | R2 | no | nap-dashboard `osm-watch.yml` (read and write) and the `osm` job of `refresh.yml` (read) | Own copy of Portugal's OSM charging data; rebuilt from the Geofabrik extract when missing or too old |
 | `olhaoposto` | Worker | yes | everyone | Crons every 6 h and hourly (map sites file and exports); Workers Logs on; Free-plan 10 ms CPU per request |
 | `gh-dispatch` | Worker | no (no route, no `workers.dev`) | starts scheduled workflows in nap-dashboard and OlhaOPosto | One Cron Trigger; Workers Logs on; code in nap-dashboard `workers/dispatch/`, deployed by Workers Builds |
-| `download` | Worker | yes | whoever installs or updates the Cabo Solto app | Redirects only, no file of its own; counts go to the Workers Analytics Engine dataset `downloads` (kept three months, no IP address); request logs off for the same reason; code in CaboSolto `workers/download/` |
 | D1 `pictures` | D1, EU jurisdiction | via Worker | Worker, GHA import | Free-plan daily write budget shapes the import (writes only what changed) |
 | `olhaoposto-oauth` | KV | via Worker | MCP OAuth grants | ID looked up by title at deploy, not committed |
 | Rate-limit bindings | Workers | — | upload, login, search, MCP (`MCP_LIMIT`), takedown, flag (`FLAG_LIMIT`), feedback (`FEEDBACK_LIMIT`) | In the Worker because the zone's single Free rate-limiting rule is taken |
