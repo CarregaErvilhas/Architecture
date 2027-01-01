@@ -120,7 +120,7 @@ One account, one main zone on the **Free plan**, plus a second zone for the OMIE
 | `pictures` | R2 | yes, custom domain, TLS 1.3 minimum | olh'o'posto Worker (write) | Cache rule: 30 days at the edge, 4xx never cached; Worker purges on change |
 | `pictures-staging` | R2 | no | Worker | Must be a separate bucket: everything in `pictures` is public. Also holds pre-built `photos.json` and `sitemap.xml` snapshots under `_internal/`. No lifecycle rule: the Worker still reads the staging copies of published photos |
 | `panoramax` | R2 | no | Panoramax `pano` | **No backup** of the original photos today |
-| `basemap` | R2 | yes, custom domain, TLS 1.3 minimum | nap site, olh'o'posto home page | Cache rule: 30 days, `current.json` never cached |
+| `basemap` | R2 | yes, custom domain, TLS 1.3 minimum | nap site, olh'o'posto home page, Cabo Solto (site and Android app) | Cache rule: 30 days, `current.json` never cached |
 | `proximacentauri` | R2 | yes, custom domain, TLS 1.3 minimum; `r2.dev` off | nap-dashboard `refresh.yml` and `hourly.yml` (write) | Western Europe location hint, no jurisdiction. Bucket CORS allows `GET`/`HEAD` from any origin. Cache rule: origin TTLs, 4xx and 5xx never cached |
 | `entropy-of-the-map` | R2 | no | nap-dashboard `osm-watch.yml` (read and write) and the `osm` job of `refresh.yml` (read) | Own copy of Portugal's OSM charging data; rebuilt from the Geofabrik extract when missing or too old |
 | `olhaoposto` | Worker | yes | everyone | Crons every 6 h and hourly (map sites file and exports); Workers Logs on; Free-plan 10 ms CPU per request |
@@ -164,6 +164,8 @@ Public repos run Actions minutes for free; AmpereArchive is private and only run
 | Renovaveis | `pages.yml` | push + Monday | Build the site (dated facts follow the calendar) + IndexNow | GitHub OIDC (`pages: write`) |
 | CaboSolto | `checks.yml`, `dco.yml` | push, PRs | `check.py` (also that no client decides what the game shows), engine tests, `build-site.py --check`, `brand/check.py`; DCO via the shared workflow | none |
 | CaboSolto | `pages.yml`, `release.yml` | push; `vX.Y.Z` tag | Site + IndexNow; validates tag + checks + engine tests | GitHub OIDC (`pages: write`) |
+| CaboSolto | `android.yml` | push, PRs touching `android/` or the shared fixtures | Tests, lint and build of the Android app; keeps a test APK (`cabosolto-prototipo`) | none |
+| CaboSolto | `android-release.yml`, `android-latest.yml` | push to `main` that raises `appVersion`; a release published or edited | Builds, signs and publishes the app (`android-vX.Y.Z`); keeps the newest app as GitHub's "latest" release, which `download.ocarroeletrico.com` sends people to | `android-release` environment |
 | Brand | `checks.yml`, `dco.yml`, `release.yml` | push, PRs; `vX.Y.Z` tag | `check.py` + `SHA256SUMS`; DCO via the shared workflow; validates tag + `check.py` | none |
 | Architecture | `dco.yml` | PRs | DCO via the shared workflow | none |
 | `.github` | `indexnow.yml`, `dco-check.yml`, `cla.yml` | `workflow_call` only | The shared copies the other repos call by SHA. The DCO script always comes from this repo, never from the caller's PR | none of their own; CLA callers pass theirs |
@@ -270,6 +272,7 @@ Names only. Values are in the platform's secret store, never in a repo.
 | nap-dashboard Actions | `TRACKER_URL`, `OPENCODE_API_KEY`, `R2_ACCESS_KEY_ID`, `R2_SECRET_ACCESS_KEY` (token scoped to `basemap`), `PROXIMACENTAURI_R2_ACCESS_KEY_ID`, `PROXIMACENTAURI_R2_SECRET_ACCESS_KEY` (token scoped to `proximacentauri`), `ENTROPY_R2_ACCESS_KEY_ID`, `ENTROPY_R2_SECRET_ACCESS_KEY` (token scoped to `entropy-of-the-map`) (variables: `PUSH_APP_CLIENT_ID`, `DISPATCH_APP_CLIENT_ID`, `AMPERE_ARCHIVE_URL`, `NAP_STATUS_SOURCE`, `OSM_SOURCE`, `R2_ACCOUNT_ID`, `OPENCODE_MODEL`) |
 | ohmigo-mcp Actions | optional `ANTHROPIC_API_KEY` for `evals.yml` (variable `OFFERS_APP_CLIENT_ID`) |
 | OlhaOPosto Actions | `CLOUDFLARE_API_TOKEN`, `CLOUDFLARE_ACCOUNT_ID` |
+| CaboSolto Actions, environment `android-release` (only `main`) | `ANDROID_KEYSTORE`, `ANDROID_KEYSTORE_PASSWORD` (variable `ANDROID_CERT_SHA256`): the Android app's signing key |
 | Voltaria Actions | none (variable `SYNC_APP_CLIENT_ID`) |
 | `_OCE` Actions | `AMPEREARCHIVE_DEPLOY_KEY` (read-only deploy key of AmpereArchive; variable `OCE_APP_CLIENT_ID`) |
 
@@ -286,6 +289,7 @@ The same `CEME_API_KEY` value sits in two Zerops projects (CEME issues it, ohmig
 | R2 archive bucket | none | **No second copy.** Losing the bucket loses history nobody else keeps |
 | D1 | D1 Time Travel (a platform feature; retention not checked here) | Stations rebuild from the feed; users, moderation decisions and points do not |
 | Repos | GitHub | — |
+| Signing key of the Cabo Solto Android app | The maintainer's own copies ([`android/README.md`](https://github.com/CarregaErvilhas/CaboSolto/blob/main/android/README.md)) | GitHub's copy can't be read back. **Without the key no installed app can be updated** |
 
 ## 8. Where the infra is documented today
 
