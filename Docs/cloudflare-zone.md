@@ -25,7 +25,7 @@ The other zones have their own settings and aren't covered here: CEME's OMIE sta
 **Except on the public data and APIs**, through a second Configuration Rule that turns it off there, since scripts are welcome on them:
 
 - every path of `proximacentauri.*`, `pictures.*`, `maptiles.*`, `panoramax.*` and AmpereArchive's host;
-- `ohmigo.*`: `/mcp` and every path starting with `/dados`;
+- `ohmigo.*`: `/mcp`, `/api/v1/*` and every path starting with `/dados`;
 - `olhaoposto.*`: `/mcp` and `/api/*`.
 
 It stays on everywhere else, CEME's `/v1/` included. A new public API or data path needs adding to the rule. The WAF custom rules and the rate limiting rule still apply on these paths. Check: `curl -A "Python-urllib/3.13"` answers `200` on `proximacentauri.*/changes.json` and `ohmigo.*/dados.json`, and `403` on `ohmigo.*/`.
@@ -45,7 +45,7 @@ The Free plan allows **one** rate limiting rule, and it's taken: a flood guard f
 - It's a flood guard, not a quota. It's set high on purpose: a whole assistant platform arrives from few addresses. Don't lower it.
 - A deploy doesn't change it.
 
-Anything else that needs a limit does it in its own code (for a Worker, the rate limiting binding).
+Anything else that needs a limit does it in its own code (for a Worker, the rate limiting binding; for ohmigo `/api/v1/*`, the per-IP and per-`sid` rate limiters in `ohmigo-mcp` `src/api.js`).
 
 ## WAF custom rules
 
