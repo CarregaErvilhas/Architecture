@@ -81,7 +81,7 @@ Cron times are UTC. The native `schedule` crons of the dispatched workflows stay
 | AmpereArchive public host | Current status and history, read-only, one path prefix only | R2 custom domain on the archive bucket | written by the collector |
 | `maptiles.ocarroeletrico.com` | Basemap and power-grid pmtiles, glyphs, sprites | R2 `basemap` custom domain | `basemap-tiles.yml`, monthly |
 | `download.ocarroeletrico.com/cabosolto.apk` | The newest Cabo Solto app for Android: redirects to the signed APK in the GitHub release | Cloudflare redirect rule, no origin | by hand ([cloudflare-zone.md](cloudflare-zone.md#redirect-rules)) |
-| `download.ocarroeletrico.com/ocarroeletrico.apk`, `/versions.json` | Planned direct download and update manifest of the **Android** apps. Not published yet: the signing keys do not exist and no release workflow is set up | not deployed | — |
+| `download.ocarroeletrico.com/ocarroeletrico.apk`, `/versions.json` | Planned direct download and update manifest of the **Android** apps. Not published yet: signing keys exist for `carro` and `renovaveis`, but no release workflow is set up yet | not deployed | — |
 | `proximacentauri.ocarroeletrico.com` | The only public copy of Postos PT's network model, 24 h changes and usage shards; CORS open for `GET`/`HEAD` | R2 `proximacentauri` custom domain | written by the `publish_r2` jobs of `refresh.yml` and `hourly.yml` |
 
 The collector has no public route; its `/healthz` is for the Zerops checks.
@@ -166,7 +166,7 @@ Public repos run Actions minutes for free; AmpereArchive is private and only run
 | CaboSolto | `pages.yml`, `release.yml` | push; `vX.Y.Z` tag | Site + IndexNow; validates tag + checks + engine tests | GitHub OIDC (`pages: write`) |
 | CaboSolto | `android.yml` | push, PRs touching `android/` or the shared fixtures | Tests, lint and build of the Android app; keeps a test APK (`cabosolto-prototipo`) | none |
 | CaboSolto | `android-release.yml`, `android-latest.yml` | push to `main` that raises `appVersion`; a release published or edited | Builds, signs and publishes the app (`android-vX.Y.Z`); keeps the newest app as GitHub's "latest" release, which `download.ocarroeletrico.com` sends people to | `android-release` environment |
-| Android | `android.yml`, `dco.yml` | `android.yml`: push to `main` and PRs touching `core/`, `ui-kit/`, `apps/`, `scripts/`, `gradle/`, root Gradle files, `brand`, `voltaria`, `.gitmodules` or the workflow; `dco.yml`: PRs | Structure, mascot-vector and Voltaria-bundle checks (against the pinned `voltaria/` submodule), core unit tests, `lintRelease` + `assembleRelease` of `carro`, `renovaveis` and `cabosolto` (unsigned: no signing keys yet), plus debug test APKs (`ocarroeletrico-debug-apks` for `carro` and `renovaveis`); DCO via the shared workflow | none |
+| Android | `android.yml`, `dco.yml` | `android.yml`: push to `main` and PRs touching `core/`, `ui-kit/`, `apps/`, `scripts/`, `gradle/`, root Gradle files, `brand`, `voltaria`, `.gitmodules` or the workflow; `dco.yml`: PRs | Structure, mascot-vector and Voltaria-bundle checks (against the pinned `voltaria/` submodule), core unit tests, `lintRelease` + `assembleRelease` of `carro`, `renovaveis` and `cabosolto` (unsigned: no release workflow yet), plus debug test APKs (`ocarroeletrico-debug-apks` for `carro` and `renovaveis`); DCO via the shared workflow | none |
 | Brand | `checks.yml`, `dco.yml`, `release.yml` | push, PRs; `vX.Y.Z` tag | `check.py` + `SHA256SUMS`; DCO via the shared workflow; validates tag + `check.py` | none |
 | Architecture | `dco.yml` | PRs | DCO via the shared workflow | none |
 | `.github` | `indexnow.yml`, `dco-check.yml`, `cla.yml` | `workflow_call` only | The shared copies the other repos call by SHA. The DCO script always comes from this repo, never from the caller's PR | none of their own; CLA callers pass theirs |
@@ -278,7 +278,7 @@ Names only. Values are in the platform's secret store, never in a repo.
 | ohmigo-mcp Actions | optional `ANTHROPIC_API_KEY` for `evals.yml` (variable `OFFERS_APP_CLIENT_ID`) |
 | OlhaOPosto Actions | `CLOUDFLARE_API_TOKEN`, `CLOUDFLARE_ACCOUNT_ID` |
 | CaboSolto Actions, environment `android-release` (only `main`) | `ANDROID_KEYSTORE`, `ANDROID_KEYSTORE_PASSWORD` (variable `ANDROID_CERT_SHA256`): the Android app's signing key |
-| Android Actions | none yet: `scripts/new-key.sh <carro\|renovaveis>` creates per-app `main`-only environments (`android-release-<app>`) before the first release; `cabosolto` must reuse its existing key (see the repository's `README.md`) |
+| Android Actions, environments `android-release-carro` and `android-release-renovaveis` (only `main`) | `ANDROID_KEYSTORE`, `ANDROID_KEYSTORE_PASSWORD` (variable `ANDROID_CERT_SHA256`), created via `scripts/new-key.sh <carro\|renovaveis>` (no release workflow consumes them yet); `cabosolto` must reuse its existing key (see the repository's `README.md`) |
 | Voltaria Actions | none (variable `SYNC_APP_CLIENT_ID`) |
 | `_OCE` Actions | `AMPEREARCHIVE_DEPLOY_KEY` (read-only deploy key of AmpereArchive; variable `OCE_APP_CLIENT_ID`) |
 
@@ -296,7 +296,7 @@ The same `CEME_API_KEY` value sits in two Zerops projects (CEME issues it, ohmig
 | D1 | D1 Time Travel (a platform feature; retention not checked here) | Stations rebuild from the feed; users, moderation decisions and points do not |
 | Repos | GitHub | — |
 | Signing key of the Cabo Solto Android app | The maintainer's own copies ([`android/README.md`](https://github.com/CarregaErvilhas/CaboSolto/blob/main/android/README.md)) | GitHub's copy can't be read back. **Without the key no installed app can be updated** |
-| Signing keys of the Android apps (`carro`, `renovaveis`) | **Not created yet.** The maintainer keeps each key's backup, as with Cabo Solto | Until they exist the apps are not released and CI builds unsigned APKs. `cabosolto` must keep the existing Cabo Solto key |
+| Signing keys of the Android apps (`carro`, `renovaveis`) | The maintainer's own copies (provisioned in `android-release-carro` and `android-release-renovaveis`) | GitHub's copy can't be read back. **Without the key no installed app can be updated.** Release workflow not set up yet; `cabosolto` must keep the existing Cabo Solto key |
 
 ## 8. Where the infra is documented today
 
