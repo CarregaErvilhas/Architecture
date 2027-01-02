@@ -25,7 +25,7 @@ The other zones have their own settings and aren't covered here: CEME's OMIE sta
 **Except on the public data and APIs**, through a second Configuration Rule that turns it off there, since scripts are welcome on them:
 
 - every path of `proximacentauri.*`, `pictures.*`, `maptiles.*`, `panoramax.*` and AmpereArchive's host;
-- `ohmigo.*`: `/mcp`, `/api/v1/*` (must be added to this rule before live Android pricing traffic) and every path starting with `/dados`;
+- `ohmigo.*`: `/mcp`, `/api/v1/*` and every path starting with `/dados`;
 - `olhaoposto.*`: `/mcp` and `/api/*`.
 
 It stays on everywhere else, CEME's `/v1/` included. A new public API or data path needs adding to the rule. The WAF custom rules and the rate limiting rule still apply on these paths. Check: `curl -A "Python-urllib/3.13"` answers `200` on `proximacentauri.*/changes.json` and `ohmigo.*/dados.json`, and `403` on `ohmigo.*/`.
